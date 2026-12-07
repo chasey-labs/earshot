@@ -3,84 +3,41 @@ export type JobStatus = "idle" | "running" | "canceling" | "canceled" | "done" |
 export type PermissionState = "undetermined" | "granted" | "denied";
 export type Track = "you" | "other";
 export type RealtimeStatus = "connecting" | "connected" | "disconnected" | "reconnecting";
-export type RealtimeFailureCategory =
-  | "transport" | "ready-timeout" | "provider-timeout" | "server" | "rate-limit"
-  | "auth" | "quota" | "invalid-request" | "provider" | "task-finished";
-export type RealtimeTrackConnection = {
-  status: RealtimeStatus;
-  attempt: number;
-  category?: RealtimeFailureCategory;
-  retryDelayMs?: number;
-};
+export type RealtimeFailureCategory = "transport" | "ready-timeout" | "provider-timeout" | "server" | "rate-limit" | "auth" | "quota" | "invalid-request" | "provider" | "task-finished";
+export type RealtimeTrackConnection = { status: RealtimeStatus; attempt: number; category?: RealtimeFailureCategory; retryDelayMs?: number };
 export type RealtimeConnectionDetail = { tracks: Record<Track, RealtimeTrackConnection> };
 export type CapturePhase = "idle" | "starting" | "recording" | "stopping" | "finalize_failed";
 
 export type PlaybackStatus = "loading" | "playing" | "paused" | "ended" | "error";
 export type PlaybackState = {
-  sessionId: string;
-  title: string;
-  status: PlaybackStatus;
-  positionSec: number;
-  durationSec: number;
-  rate: number;
-  warning?: string;
-  error?: string;
+  sessionId: string; title: string; status: PlaybackStatus;
+  positionSec: number; durationSec: number; rate: number; warning?: string; error?: string;
 };
 export type PlaybackCommand = {
-  id: number;
-  token: string;
-  action: "load" | "pause" | "resume" | "seek" | "stop" | "rate";
-  url?: string;
-  positionSec?: number;
-  resume?: boolean;
-  rate?: number;
+  id: number; token: string; action: "load" | "pause" | "resume" | "seek" | "stop" | "rate";
+  url?: string; positionSec?: number; resume?: boolean; rate?: number;
 };
 export type PlaybackReport = {
-  token: string;
-  commandId: number;
-  status: PlaybackStatus | "idle";
-  positionSec: number;
-  ack?: boolean;
-  rate?: number;
-  error?: string;
+  token: string; commandId: number; status: PlaybackStatus | "idle";
+  positionSec: number; ack?: boolean; rate?: number; error?: string;
 };
 
 export type SessionJobs = {
-  waiting?: boolean;
-  live: JobStatus;
-  refined: JobStatus;
-  speakers: JobStatus;
-  failedReason?: string;
-  speakersFailReason?: string;
+  waiting?: boolean; live: JobStatus; refined: JobStatus; speakers: JobStatus;
+  failedReason?: string; speakersFailReason?: string;
 };
-
-export type DictationDocument = {
-  text: string;
-  rawText: string;
-  asrModel: string;
-  polishModel?: string;
-  warning?: string;
-};
+export type DictationDocument = { text: string; rawText: string; asrModel: string; polishModel?: string; warning?: string };
 
 export type TurnCorrectionMeta = {
-  revision: string;
-  originalText: string;
-  originalSpeaker: string;
-  edited: boolean;
-  speakerOverridden: boolean;
-  canUndo: boolean;
+  revision: string; originalText: string; originalSpeaker: string;
+  edited: boolean; speakerOverridden: boolean; canUndo: boolean;
 };
 export type TurnCorrectionInput = { sessionId: string; turnId: string; revision: string };
 export type CorrectTurnInput = TurnCorrectionInput & { text: string; speaker: string };
 export type TranscriptSearchInput = { query: string; limit?: number };
 export type TranscriptSearchHit = {
-  sessionId: string;
-  sessionTitle: string;
-  turnId: string | null;
-  tStartMs: number | null;
-  snippet: string;
-  revision?: string;
-  speaker?: string;
+  sessionId: string; sessionTitle: string; turnId: string | null;
+  tStartMs: number | null; snippet: string; revision?: string; speaker?: string;
 };
 export type TranscriptSearchResult =
   | { ok: true; hits: TranscriptSearchHit[]; truncated: boolean }
@@ -90,50 +47,23 @@ export type AddBookmarkInput = { sessionId: string; tStartMs: number; label?: st
 export type DeleteBookmarkInput = { sessionId: string; bookmarkId: string };
 
 export type SessionSummary = {
-  kind?: "recording" | "dictation";
-  id: string;
-  title: string;
-  titleSource?: "default" | "manual" | "auto";
-  titleRevision?: number;
-  startedAt: string;
-  durationSec: number;
-  status: SessionStatus;
-  jobs: SessionJobs;
+  kind?: "recording" | "dictation"; id: string; title: string;
+  titleSource?: "default" | "manual" | "auto"; titleRevision?: number;
+  startedAt: string; durationSec: number; status: SessionStatus; jobs: SessionJobs;
 };
-
 export type TranscriptTurn = {
-  id: string;
-  track: Track;
-  speaker: string;
-  tStartMs: number;
-  tEndMs?: number;
-  text: string;
-  partial?: boolean;
-  correction?: TurnCorrectionMeta;
+  id: string; track: Track; speaker: string; tStartMs: number; tEndMs?: number;
+  text: string; partial?: boolean; correction?: TurnCorrectionMeta;
 };
-
 export type SessionDetail = SessionSummary & {
-  bookmarks?: Bookmark[];
-  transcriptToolsError?: string;
-  voiceRegistrations?: {
-    name: string;
-    status: "pending" | "running" | "remembered" | "insufficient" | "conflicting" | "unavailable" | "stale";
-  }[];
-  dictation?: DictationDocument;
-  endedAt: string | null;
-  turns: TranscriptTurn[];
-  people: string[];
+  bookmarks?: Bookmark[]; transcriptToolsError?: string;
+  voiceRegistrations?: { name: string; status: "pending" | "running" | "remembered" | "insufficient" | "conflicting" | "unavailable" | "stale" }[];
+  dictation?: DictationDocument; endedAt: string | null; turns: TranscriptTurn[]; people: string[];
 };
-
 export type RecordingLive = {
-  sessionId: string;
-  elapsedSec: number;
-  glanceVisible: boolean;
-  connection?: RealtimeStatus;
-  connectionDetail?: RealtimeConnectionDetail;
-  storageWarning?: string;
-  phase?: CapturePhase;
-  turns: TranscriptTurn[];
+  sessionId: string; elapsedSec: number; glanceVisible: boolean;
+  connection?: RealtimeStatus; connectionDetail?: RealtimeConnectionDetail;
+  storageWarning?: string; phase?: CapturePhase; turns: TranscriptTurn[];
 };
 
 export const DICTATION_MODELS = [
@@ -155,21 +85,12 @@ export const DEFAULT_MODELS: ModelPrefs = { asr: "qwen-audio-3.1-asr-flash-strea
 
 export type DictationPhase = "idle" | "preparing" | "listening" | "transcribing" | "result" | "error" | "success";
 export type DictationState = {
-  phase: DictationPhase;
-  text: string;
-  message: string;
-  startedAt: number | null;
-  level: number;
-  retryable: boolean;
+  phase: DictationPhase; text: string; message: string; startedAt: number | null; level: number; retryable: boolean;
   resultKind?: "preview" | "delivery-failed" | "delivery-unconfirmed" | "delivery-canceled" | "save-failed" | "clipboard-warning";
 };
 export type ShortcutPrefs = {
-  enabled: boolean;
-  meeting: string;
-  dictation: string;
-  delivery: "direct" | "preview";
-  wechatCompatibility?: boolean;
-  models?: ModelPrefs;
+  enabled: boolean; meeting: string; dictation: string; delivery: "direct" | "preview";
+  wechatCompatibility?: boolean; models?: ModelPrefs;
 };
 export type ShortcutStatus = { prefs: ShortcutPrefs; error?: string; accessibility: boolean; holdAvailable: boolean };
 export const DEFAULT_SHORTCUTS: ShortcutPrefs = {
@@ -185,77 +106,36 @@ export const AUTO_TITLE_MAX_OUTPUT_TOKENS = 64;
 
 export const HOTWORD_LIMIT = 200;
 export type HotwordStatus = {
-  words: string[];
-  updatedAt: number | null;
-  sync: "empty" | "pending" | "ready" | "error";
-  message?: string;
+  words: string[]; updatedAt: number | null; sync: "empty" | "pending" | "ready" | "error"; message?: string;
   models: { model: string; label: string; supported: boolean; ready: boolean }[];
 };
 
 export type UsagePeriod = "today" | "month" | "all";
 export type UsageKind = "file-asr" | "realtime-asr" | "dictation-asr" | "polish" | "session-title";
 export type UsageEvent = {
-  id: string;
-  at: number;
-  model: string;
-  kind: UsageKind;
-  audioSeconds?: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  measurement: "provider" | "local";
-  outcome?: "succeeded" | "uncertain";
+  id: string; at: number; model: string; kind: UsageKind;
+  audioSeconds?: number; inputTokens?: number; outputTokens?: number;
+  measurement: "provider" | "local"; outcome?: "succeeded" | "uncertain";
 };
 export type UsageRecord = Omit<UsageEvent, "outcome"> & { outcome: "succeeded" | "uncertain"; estimatedCny: number | null };
 export type UsageSummary = {
-  period: UsagePeriod;
-  since: number;
-  updatedAt: number;
-  trackingSince: number;
-  requests: number;
-  audioSeconds: number;
-  inputTokens: number;
-  outputTokens: number;
-  estimatedCny: number;
-  unpricedRequests: number;
-  localMeasuredRequests: number;
-  unconfirmedRequests: number;
+  period: UsagePeriod; since: number; updatedAt: number; trackingSince: number;
+  requests: number; audioSeconds: number; inputTokens: number; outputTokens: number;
+  estimatedCny: number; unpricedRequests: number; localMeasuredRequests: number; unconfirmedRequests: number;
   records: UsageRecord[];
-  rows: {
-    model: string;
-    requests: number;
-    audioSeconds: number;
-    inputTokens: number;
-    outputTokens: number;
-    estimatedCny: number;
-    unpricedRequests: number;
-  }[];
-  actualBilling: "unavailable";
-  balanceCny: null;
-  billingReason: string;
-  pricingDate: string;
-  retentionDays: number;
-  capped: boolean;
-  error?: string;
+  rows: { model: string; requests: number; audioSeconds: number; inputTokens: number; outputTokens: number; estimatedCny: number; unpricedRequests: number }[];
+  actualBilling: "unavailable"; balanceCny: null; billingReason: string;
+  pricingDate: string; retentionDays: number; capped: boolean; error?: string;
 };
 
 export type AppSnapshot = {
   audioImport?: { phase: "choosing" | "decoding" | "saving"; percent?: number; message: string };
-  dictation?: DictationState;
-  shortcuts?: ShortcutStatus;
-  hasApiKey: boolean;
-  autoDiarize: boolean;
-  autoTitle?: boolean;
-  sharedMicrophone?: boolean;
+  dictation?: DictationState; shortcuts?: ShortcutStatus;
+  hasApiKey: boolean; autoDiarize: boolean; autoTitle?: boolean; sharedMicrophone?: boolean;
   permissions: { microphone: PermissionState; screen: PermissionState };
-  recording: RecordingLive | null;
-  playingSessionId: string | null;
-  playback?: PlaybackState | null;
-  capturePhase?: CapturePhase;
-  sessions: SessionSummary[];
-  selectedId: string | null;
-  selected: SessionDetail | null;
-  libraryRequest?: number;
-  settingsRequest?: number;
+  recording: RecordingLive | null; playingSessionId: string | null; playback?: PlaybackState | null;
+  capturePhase?: CapturePhase; sessions: SessionSummary[]; selectedId: string | null; selected: SessionDetail | null;
+  libraryRequest?: number; settingsRequest?: number;
   deletions?: { sessionId: string; title: string; expiresAt: number; error?: string }[];
 };
 

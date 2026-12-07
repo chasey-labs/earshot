@@ -33,19 +33,16 @@ function startWhy(snap: AppSnapshot): string | null {
   if (dictationBusy(snap)) return "请先结束语音输入";
   if (snap.permissions.microphone !== "granted") return "请先允许麦克风访问";
   if (snap.permissions.screen !== "granted") return "请先允许屏幕录制，以录下系统声音";
-  if (!snap.hasApiKey) return "请先保存百炼 API 密钥";
-  return null;
+  return snap.hasApiKey ? null : "请先保存百炼 API 密钥";
 }
 
-function startError(result: ActionResult): string {
-  if (result.ok) return "";
-  const map: Record<string, string> = {
-    no_key: "请先保存百炼 API 密钥",
-    no_mic: "请先允许麦克风访问",
-    no_screen: "请先允许屏幕录制，以录下系统声音",
-  };
-  return (result.code && map[result.code]) || result.error;
-}
+const START_ERRORS: Record<string, string> = {
+  no_key: "请先保存百炼 API 密钥",
+  no_mic: "请先允许麦克风访问",
+  no_screen: "请先允许屏幕录制，以录下系统声音",
+};
+const startError = (result: ActionResult) => result.ok ? "" : (result.code && START_ERRORS[result.code]) || result.error;
+const errText = (err: unknown, fallback = "操作未完成，请重试") => err instanceof Error && err.message ? err.message : fallback;
 
 export function Library({ snap, refresh, syncError }: {
   snap: AppSnapshot;
@@ -160,12 +157,8 @@ export function Library({ snap, refresh, syncError }: {
   async function begin() {
     setActionError(null);
     await startAction.run(async () => {
-      try {
-        const result = await window.earshot.start();
-        if (!result.ok) setActionError(startError(result));
-      } catch (err) {
-        setActionError(err instanceof Error && err.message ? err.message : "操作未完成，请重试");
-      }
+      try { const result = await window.earshot.start(); if (!result.ok) setActionError(startError(result)); }
+      catch (err) { setActionError(errText(err)); }
       return { ok: true };
     });
   }
@@ -197,60 +190,46 @@ export function Library({ snap, refresh, syncError }: {
       <header className="titlebar">
         <span className="tb-title">Earshot</span>
         <div className="grow" />
-        <button
-          type="button"
-          className="btn ghost import-audio-button"
-          disabled={importAction.busy || captureBusy(snap) || dictationBusy(snap)}
-          onClick={() => void importAudio()}
-        >
+        <button type="button" className="btn ghost import-audio-button" disabled={importAction.busy || captureBusy(snap) || dictationBusy(snap)} onClick={() => void importAudio()}>
           {importAction.busy ? "导入中…" : "导入录音"}
         </button>
         {snap.recording ? (
           <>
             <RecordingClock recording={snap.recording} />
-            {(settingsOpen || selected?.id !== snap.recording.sessionId) ? (
+            {(settingsOpen || selected?.id !== snap.recording.sessionId) && (
               <button type="button" className="btn text" onClick={() => openSession(snap.recording!.sessionId)}>返回当前录制</button>
-            ) : null}
+            )}
             <ActionButton className="btn ghost" action={window.earshot.showGlance} failure="未能打开浮窗，请重试">浮窗</ActionButton>
             <StopRecording recording={snap.recording} />
           </>
         ) : first ? (
-          <button
-            type="button"
-            className={`btn ghost${settingsOpen ? " on" : ""}`}
-            aria-pressed={settingsOpen}
-            onClick={() => openPane(settingsOpen ? "session" : "settings")}
-          >
-            设置
-          </button>
+          <button type="button" className={`btn ghost${settingsOpen ? " on" : ""}`} aria-pressed={settingsOpen} onClick={() => openPane(settingsOpen ? "session" : "settings")}>设置</button>
         ) : (
           <>
-            {listBlockWhy ? (
+            {listBlockWhy && (
               <span className="tb-block">
                 <span className={`tb-block-why${denied ? " bad" : ""}`}>{listBlockWhy}</span>
                 <button type="button" className="btn text" onClick={() => openPane("settings")}>设置</button>
               </span>
-            ) : null}
+            )}
             <button type="button" className="btn start" disabled={!ready} onClick={() => void begin()}>
               {startAction.busy || snap.capturePhase === "starting" ? "启动中…" : "开始录制"}
             </button>
           </>
         )}
       </header>
-      {snap.audioImport ? (
+      {snap.audioImport && (
         <div className="audio-import-progress" role="status">
           <span>{snap.audioImport.message}</span>
           {snap.audioImport.percent !== undefined && <progress aria-label="录音导入进度" max={100} value={snap.audioImport.percent} />}
-          <button type="button" className="btn text" onClick={() => void window.earshot.cancelAudioImport().catch(() => setActionError("取消导入未完成，请重试"))}>
-            取消导入
-          </button>
+          <button type="button" className="btn text" onClick={() => void window.earshot.cancelAudioImport().catch(() => setActionError("取消导入未完成，请重试"))}>取消导入</button>
         </div>
-      ) : null}
+      )}
       {syncError && <div className="app-feedback" role="alert">{syncError}<button type="button" className="btn text" onClick={() => void refresh()}>重新加载</button></div>}
-      {snap.recording ? <RealtimeNotice recording={snap.recording} /> : null}
-      {settingsOpen && actionError ? <div className="app-feedback" role="alert">{actionError}<button type="button" className="btn text" onClick={() => setActionError(null)}>关闭提示</button></div> : null}
+      {snap.recording && <RealtimeNotice recording={snap.recording} />}
+      {settingsOpen && actionError && <div className="app-feedback" role="alert">{actionError}<button type="button" className="btn text" onClick={() => setActionError(null)}>关闭提示</button></div>}
       <div className={`body${first ? " solo" : ""}`}>
-        {first ? null : (
+        {!first && (
           <SessionList
             sessions={snap.sessions}
             selectedId={pane === "session" ? snap.selectedId ?? selected?.id ?? null : null}
@@ -262,42 +241,39 @@ export function Library({ snap, refresh, syncError }: {
             onSettings={() => openPane("settings")}
           />
         )}
-        {settingsOpen ? (
-          <SettingsPane snap={snap} {...keyProps} />
-        ) : first ? (
-          <PrepBoard snap={snap} {...keyProps} why={why} whyBad={Boolean(actionError) || denied} ready={ready} onStart={() => void begin()} />
-        ) : selected?.kind === "dictation" ? (
-          <DictationDetail key={selected.id} detail={selected} editingBlocked={Boolean(snap.audioImport)} actionError={actionError} />
-        ) : (
-          <SessionPane
-            summary={selectedSummary}
-            detail={selected}
-            playback={snap.playback ?? null}
-            editingBlocked={Boolean(snap.audioImport)}
-            bookmarkPositionMs={selected?.id === snap.recording?.sessionId ? Math.round((snap.recording?.elapsedSec ?? 0) * 1000) : snap.playback?.sessionId === selected?.id ? Math.round(snap.playback!.positionSec * 1000) : undefined}
-            focusTurn={focusTurn && focusTurn.sessionId === selected?.id ? focusTurn : undefined}
-            playbackBlocked={captureBusy(snap)}
-            readingPositions={readingPositions.current}
-            connection={selected?.id === snap.recording?.sessionId ? snap.recording?.connection : undefined}
-            capturePhase={selected?.id === snap.recording?.sessionId ? snap.recording?.phase : undefined}
-            actionError={actionError}
-            onActionError={setActionError}
-            onNameUndo={setNameUndo}
-            refresh={refresh}
-            onPlay={async (id) => {
-              setActionError(null);
-              try {
-                const result = await window.earshot.playSession(id);
-                if (!result.ok) setActionError(result.error);
-              } catch (err) {
-                setActionError(err instanceof Error && err.message ? err.message : "操作未完成，请重试");
-              }
-            }}
-          />
-        )}
+        {settingsOpen ? <SettingsPane snap={snap} {...keyProps} />
+          : first ? <PrepBoard snap={snap} {...keyProps} why={why} whyBad={Boolean(actionError) || denied} ready={ready} onStart={() => void begin()} />
+          : selected?.kind === "dictation" ? <DictationDetail key={selected.id} detail={selected} editingBlocked={Boolean(snap.audioImport)} actionError={actionError} />
+          : (
+            <SessionPane
+              summary={selectedSummary}
+              detail={selected}
+              playback={snap.playback ?? null}
+              editingBlocked={Boolean(snap.audioImport)}
+              bookmarkPositionMs={selected?.id === snap.recording?.sessionId ? Math.round((snap.recording?.elapsedSec ?? 0) * 1000) : snap.playback?.sessionId === selected?.id ? Math.round(snap.playback!.positionSec * 1000) : undefined}
+              focusTurn={focusTurn && focusTurn.sessionId === selected?.id ? focusTurn : undefined}
+              playbackBlocked={captureBusy(snap)}
+              readingPositions={readingPositions.current}
+              connection={selected?.id === snap.recording?.sessionId ? snap.recording?.connection : undefined}
+              capturePhase={selected?.id === snap.recording?.sessionId ? snap.recording?.phase : undefined}
+              actionError={actionError}
+              onActionError={setActionError}
+              onNameUndo={setNameUndo}
+              refresh={refresh}
+              onPlay={async (id) => {
+                setActionError(null);
+                try {
+                  const result = await window.earshot.playSession(id);
+                  if (!result.ok) setActionError(result.error);
+                } catch (err) {
+                  setActionError(err instanceof Error && err.message ? err.message : "操作未完成，请重试");
+                }
+              }}
+            />
+          )}
       </div>
       <DeletionNotices values={snap.deletions ?? []} />
-      {nameUndo ? (
+      {nameUndo && (
         <NameUndoNotice
           key={nameUndo.id}
           value={nameUndo}
@@ -307,8 +283,8 @@ export function Library({ snap, refresh, syncError }: {
             if (selectedIdRef.current === nameUndo.sessionId) requestAnimationFrame(() => nameUndo.anchor?.isConnected && nameUndo.anchor.focus());
           }}
         />
-      ) : null}
-      {snap.playback ? <PlaybackBar playback={snap.playback} blocked={captureBusy(snap)} onOpen={openSession} /> : null}
+      )}
+      {snap.playback && <PlaybackBar playback={snap.playback} blocked={captureBusy(snap)} onOpen={openSession} />}
     </div>
   );
 }
@@ -513,9 +489,7 @@ function SessionPane({
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);
   const [jobPending, setJobPending] = useState<Record<string, string>>({});
-  const [renameFrom, setRenameFrom] = useState<string | null>(null);
-  const [renameTo, setRenameTo] = useState("");
-  const [renameAnchor, setRenameAnchor] = useState<DOMRect | null>(null);
+  const [rename, setRename] = useState<{ from: string; to: string; anchor: DOMRect } | null>(null);
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const exportBusy = useRef(false);
@@ -526,41 +500,49 @@ function SessionPane({
   const currentId = useRef<string | null>(null);
   currentId.current = detail?.id ?? null;
 
-  useEffect(() => {
+  const resetRename = useCallback(() => {
     renameAttempt.current += 1;
     renameSaving.current = false;
     setRenameBusy(false);
     setRenameError(null);
-    setRenameFrom(null);
-    setRenameAnchor(null);
+  }, []);
+
+  useEffect(() => {
+    resetRename();
+    setRename(null);
     setExportNotice(null);
     setRevealError(null);
-  }, [summary?.id]);
+  }, [summary?.id, resetRename]);
   useEffect(() => setRevealError(null), [exportNotice]);
 
   const handleRenameOpen = useCallback((speaker: string, anchor: HTMLElement) => {
-    renameAttempt.current += 1;
-    renameSaving.current = false;
-    setRenameBusy(false);
-    setRenameError(null);
+    resetRename();
     onActionError(null);
     renameAnchorEl.current = anchor;
-    setRenameFrom(speaker);
-    setRenameTo(speaker === "对方" || /^小\s?[A-Za-z]$/.test(speaker) ? "" : speaker);
-    setRenameAnchor(anchor.getBoundingClientRect());
-  }, [onActionError]);
+    const initial = speaker === "对方" || /^小\s?[A-Za-z]$/.test(speaker) ? "" : speaker;
+    setRename({ from: speaker, to: initial, anchor: anchor.getBoundingClientRect() });
+  }, [onActionError, resetRename]);
 
   const handleRenameClose = useCallback(() => {
     if (renameSaving.current) return;
     renameAttempt.current += 1;
     const anchor = renameAnchorEl.current;
-    setRenameFrom(null);
-    setRenameAnchor(null);
     renameAnchorEl.current = null;
+    setRename(null);
     anchor?.focus();
   }, []);
 
   if (!summary) return <div className="col" />;
+
+  async function runAudioAction(fn: () => Promise<ActionResult>, fallback?: string) {
+    onActionError(null);
+    try {
+      const result = await fn();
+      if (!result.ok) onActionError(result.error);
+    } catch (err) {
+      onActionError(fallback ?? errText(err));
+    }
+  }
 
   async function runJob(job?: "refined" | "speakers") {
     if (!detail || jobInFlight.current.has(detail.id)) return;
@@ -600,8 +582,8 @@ function SessionPane({
   }
 
   async function saveRename() {
-    if (!detail || !renameFrom || renameSaving.current) return;
-    const to = renameTo.trim();
+    if (!detail || !rename || renameSaving.current) return;
+    const to = rename.to.trim();
     if (!to) return;
     const attempt = ++renameAttempt.current;
     const sessionId = detail.id;
@@ -610,11 +592,10 @@ function SessionPane({
     setRenameBusy(true);
     setRenameError(null);
     try {
-      const result = await window.earshot.renameSpeaker({ sessionId, from: renameFrom, to });
+      const result = await window.earshot.renameSpeaker({ sessionId, from: rename.from, to });
       if (renameAttempt.current !== attempt || currentId.current !== sessionId) return;
       if (!result.ok) { setRenameError(result.error); return; }
-      setRenameFrom(null);
-      setRenameAnchor(null);
+      setRename(null);
       renameAnchorEl.current = null;
       if (result.undoId && result.expiresAt) {
         onNameUndo({ id: result.undoId, expiresAt: result.expiresAt, to, count: result.changedTurns ?? 0, sessionId, anchor });
@@ -626,23 +607,6 @@ function SessionPane({
     } finally {
       if (renameAttempt.current === attempt) { renameSaving.current = false; setRenameBusy(false); }
     }
-  }
-
-  async function pause() {
-    onActionError(null);
-    try {
-      const result = await window.earshot.pausePlayback(detail!.id);
-      if (!result.ok) onActionError(result.error);
-    } catch (err) { onActionError(err instanceof Error && err.message ? err.message : "操作未完成，请重试"); }
-  }
-
-  async function seek(positionMs: number) {
-    if (!detail) return;
-    onActionError(null);
-    try {
-      const result = await window.earshot.seekPlayback({ sessionId: detail.id, positionSec: positionMs / 1000, resume: true });
-      if (!result.ok) onActionError(result.error);
-    } catch { onActionError("无法回听，请重试"); }
   }
 
   const jobs = detail?.jobs ?? summary.jobs;
@@ -662,9 +626,7 @@ function SessionPane({
       <div className="sess-head">
         <div className="grow">
           <SessionTitle key={summary.id} sessionId={summary.id} title={summary.title} titleSource={summary.titleSource} titleRevision={summary.titleRevision} disabled={captureOwned || summary.status === "recording"} />
-          <p className="sess-meta">
-            {formatListWhen(summary.startedAt)} {formatStartTime(summary.startedAt)} · {formatDurationLong(summary.durationSec)}
-          </p>
+          <p className="sess-meta">{formatListWhen(summary.startedAt)} {formatStartTime(summary.startedAt)} · {formatDurationLong(summary.durationSec)}</p>
         </div>
         <div className="sess-actions">
           <button
@@ -674,17 +636,17 @@ function SessionPane({
             aria-label={playing ? "暂停回听" : "播放录音"}
             aria-pressed={playing}
             disabled={playbackBlocked || summary.status === "recording"}
-            onClick={() => (playing ? void pause() : onPlay(summary.id))}
+            onClick={() => (playing ? void runAudioAction(() => window.earshot.pausePlayback(detail!.id)) : onPlay(summary.id))}
           >
             {playing ? <PauseIcon /> : <PlayIcon />}
           </button>
           <SessionSharing key={summary.id} sessionId={summary.id} available={canExport} why={exportWhy.replaceAll("导出", "复制或导出")} exporting={exporting} onExport={f => void exportCurrent(f)} />
         </div>
       </div>
-      {exportNotice ? (
+      {exportNotice && (
         <p className="export-notice" role="status">
           {exportNotice.text}
-          {exportNotice.saved ? (
+          {exportNotice.saved && (
             <>
               <span className="export-path">{exportNotice.saved.path}</span>
               <button
@@ -694,34 +656,30 @@ function SessionPane({
                   const res = await window.earshot.revealExport(exportNotice.saved!.id).catch(() => ({ ok: false as const, error: "无法打开文件位置" }));
                   setRevealError(res.ok ? null : res.error);
                 }}
-              >
-                在访达中显示
-              </button>
+              >在访达中显示</button>
             </>
-          ) : null}
+          )}
           {revealError && <span className="field-err" role="alert">{revealError}</span>}
         </p>
-      ) : null}
-      {working && jobs.refined !== "canceling" && jobs.speakers !== "canceling" ? (
+      )}
+      {working && jobs.refined !== "canceling" && jobs.speakers !== "canceling" && (
         <div className="work-bar" aria-live="polite">
           {workBarMessage(jobs)}
-          <button type="button" className="btn text" disabled={Boolean(pendingLabel)} onClick={() => void runJob()}>
-            {pendingLabel ?? "取消处理"}
-          </button>
+          <button type="button" className="btn text" disabled={Boolean(pendingLabel)} onClick={() => void runJob()}>{pendingLabel ?? "取消处理"}</button>
         </div>
-      ) : null}
+      )}
       {workFeedback(jobs).map((notice, index) => (
         <div key={index} className={notice.kind === "failed" ? "fail-bar" : "work-bar"} role="status">
           <span>{notice.text}</span>
-          {notice.retry ? (
+          {notice.retry && (
             <button type="button" className="btn text" disabled={Boolean(pendingLabel)} onClick={() => void runJob(notice.retry)}>
               {pendingLabel ?? `${notice.kind === "canceled" ? "继续" : "重试"}${notice.retry === "speakers" ? "区分" : "处理"}`}
             </button>
-          ) : null}
+          )}
           <span className="fail-reassure">原始录音和已有文本都保留</span>
         </div>
       ))}
-      {actionError ? <div className="fail-bar" aria-live="polite">{actionError}</div> : null}
+      {actionError && <div className="fail-bar" aria-live="polite">{actionError}</div>}
       {detail ? (
         <TranscriptView
           key={detail.id}
@@ -732,27 +690,29 @@ function SessionPane({
           editable={!editingBlocked && !captureOwned && summary.status !== "recording"}
           bookmarkPositionMs={bookmarkPositionMs}
           focusTurn={focusTurn}
-          onSeek={!playbackBlocked && summary.status !== "recording" ? pos => void seek(pos) : undefined}
+          onSeek={!playbackBlocked && summary.status !== "recording"
+            ? pos => void runAudioAction(() => window.earshot.seekPlayback({ sessionId: detail.id, positionSec: pos / 1000, resume: true }), "无法回听，请重试")
+            : undefined}
           playbackPositionMs={currentPlayback ? currentPlayback.positionSec * 1000 : undefined}
           onRename={editingBlocked || captureOwned || summary.status === "recording" ? undefined : handleRenameOpen}
         />
       ) : <div className="scroll" />}
-      {renameFrom && renameAnchor ? (
+      {rename && (
         <RenamePop
-          from={renameFrom}
-          anchor={renameAnchor}
-          value={renameTo}
+          from={rename.from}
+          anchor={rename.anchor}
+          value={rename.to}
           busy={renameBusy}
           error={renameError}
-          count={detail?.turns.filter(t => !t.correction?.speakerOverridden && t.speaker !== "你" && t.speaker === renameFrom).length ?? 0}
-          people={(detail?.people ?? []).filter(name => name !== renameFrom)}
-          voiceMessage={voiceRegistrationMessage(detail?.voiceRegistrations, renameFrom)}
-          retryVoice={detail?.voiceRegistrations?.some(row => row.name === renameFrom && row.status === "unavailable") ?? false}
-          onChange={value => { setRenameTo(value); setRenameError(null); }}
+          count={detail?.turns.filter(t => !t.correction?.speakerOverridden && t.speaker !== "你" && t.speaker === rename.from).length ?? 0}
+          people={(detail?.people ?? []).filter(name => name !== rename.from)}
+          voiceMessage={voiceRegistrationMessage(detail?.voiceRegistrations, rename.from)}
+          retryVoice={detail?.voiceRegistrations?.some(row => row.name === rename.from && row.status === "unavailable") ?? false}
+          onChange={value => { setRename(prev => prev ? { ...prev, to: value } : null); setRenameError(null); }}
           onClose={handleRenameClose}
           onSave={() => void saveRename()}
         />
-      ) : null}
+      )}
     </div>
   );
 }
