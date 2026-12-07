@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { workFeedback } from './workBar.ts';
+import { workFeedback } from './helpers.ts';
 
 test('generic provider fallback is shown once and preserves the failed stage', () => {
   assert.deepEqual(workFeedback({live:'done',refined:'failed',speakers:'failed',failedReason:'处理没完成',speakersFailReason:'处理没完成'}),

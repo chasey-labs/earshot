@@ -1,10 +1,9 @@
-import { ActionButton } from './ActionButton';
 import { useEffect, useRef, useState } from 'react';
 import type { ActionResult } from '../shared/types';
 import type { DictationState, ShortcutPrefs, ShortcutStatus } from '../shared/types';
 import { DEFAULT_SHORTCUTS, shortcutLabel } from '../shared/types';
 
-import { ActivitySignal } from './ActivitySignal';
+import { ActionButton, ActivitySignal } from './ui';
 import { shortcutFromEvent } from '../shared/types';
 import { DEFAULT_MODELS, DICTATION_MODELS, POLISH_MODELS, type ModelPrefs } from '../shared/types';
 

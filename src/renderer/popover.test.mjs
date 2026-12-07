@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anchorPopover } from "./popover.ts";
+import { anchorPopover } from "./helpers.ts";
 
 test("anchorPopover opens below anchor by default", () => {
   const point = anchorPopover(

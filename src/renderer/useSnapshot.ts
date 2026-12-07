@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppSnapshot, RecordingLive } from "../shared/types";
-import { glanceRecordingEqual, shareSnapshotTurns } from "./snapshotPick";
+import { glanceRecordingEqual, shareSnapshotTurns } from "./helpers";
 
 function hydrate(raw: AppSnapshot): AppSnapshot {
   return {
     ...raw,
-    hasApiKey: raw.hasApiKey,
     autoDiarize: raw.autoDiarize ?? true,
     permissions: raw.permissions ?? { microphone: "undetermined", screen: "undetermined" },
     recording: raw.recording ?? null,
@@ -19,19 +18,41 @@ function hydrate(raw: AppSnapshot): AppSnapshot {
   };
 }
 
+function subscribeCoalesced(refresh: () => Promise<void>, onFocus = false): () => void {
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      void refresh();
+    });
+  };
+  const off = window.earshot.onChange(schedule);
+  if (onFocus) window.addEventListener("focus", schedule);
+  return () => {
+    off();
+    if (onFocus) window.removeEventListener("focus", schedule);
+  };
+}
+
 export function useSnapshot() {
   const [state, setState] = useState<{ snap: AppSnapshot | null; error: string | null }>({ snap: null, error: null });
-  const pendingRef = useRef(false);
-  const request = useRef(0), active = useRef(false);
+  const request = useRef(0);
+  const active = useRef(false);
 
   const refresh = useCallback(async () => {
     if (typeof window.earshot === "undefined") return;
     const ticket = ++request.current;
     try {
       const next = hydrate(await window.earshot.snapshot());
-      if (active.current && ticket === request.current) setState(previous => ({ snap: shareSnapshotTurns(previous.snap, next), error: null }));
+      if (active.current && ticket === request.current) {
+        setState(prev => ({ snap: shareSnapshotTurns(prev.snap, next), error: null }));
+      }
     } catch {
-      if (active.current && ticket === request.current) setState(previous => ({ ...previous, error: '无法更新会话，请重试' }));
+      if (active.current && ticket === request.current) {
+        setState(prev => ({ ...prev, error: "无法更新会话，请重试" }));
+      }
     }
   }, []);
 
@@ -39,56 +60,29 @@ export function useSnapshot() {
     if (typeof window.earshot === "undefined") return;
     active.current = true;
     void refresh();
-
-    const schedule = () => {
-      if (pendingRef.current) return;
-      pendingRef.current = true;
-      requestAnimationFrame(() => {
-        pendingRef.current = false;
-        void refresh();
-      });
-    };
-
-    const off = window.earshot.onChange(schedule);
-    window.addEventListener('focus', schedule);
-    return () => { active.current = false; request.current++; off(); window.removeEventListener('focus', schedule); };
+    const off = subscribeCoalesced(refresh, true);
+    return () => { active.current = false; request.current++; off(); };
   }, [refresh]);
 
   return { ...state, refresh };
 }
 
-/** Glance 窗口：合并广播 + 只在 recording 实质变化时更新 */
 export function useGlanceSnapshot(): RecordingLive | null {
   const [recording, setRecording] = useState<RecordingLive | null>(null);
-  const pendingRef = useRef(false);
   const stableRef = useRef<RecordingLive | null>(null);
 
-  const apply = useCallback((next: RecordingLive | null) => {
+  const refresh = useCallback(async () => {
+    if (typeof window.earshot === "undefined") return;
+    const next = hydrate(await window.earshot.snapshot()).recording;
     if (glanceRecordingEqual(stableRef.current, next)) return;
     stableRef.current = next;
     setRecording(next);
   }, []);
 
-  const refresh = useCallback(async () => {
-    if (typeof window.earshot === "undefined") return;
-    const raw = hydrate(await window.earshot.snapshot());
-    apply(raw.recording);
-  }, [apply]);
-
   useEffect(() => {
     if (typeof window.earshot === "undefined") return;
     void refresh();
-
-    const schedule = () => {
-      if (pendingRef.current) return;
-      pendingRef.current = true;
-      requestAnimationFrame(() => {
-        pendingRef.current = false;
-        void refresh();
-      });
-    };
-
-    return window.earshot.onChange(schedule);
+    return subscribeCoalesced(refresh);
   }, [refresh]);
 
   return recording;

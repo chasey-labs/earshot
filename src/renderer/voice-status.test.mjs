@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 import { buildSync } from 'esbuild';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { voiceRegistrationMessage } from './voice-status.ts';
+import { voiceRegistrationMessage } from './helpers.ts';
 
 // Render the actual popover with React; export it only in this in-memory build.
 const source=readFileSync(new URL('./Library.tsx',import.meta.url),'utf8');

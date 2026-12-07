@@ -8,7 +8,7 @@ import {
   formatTurnClock,
   isSameDay,
   pad2,
-} from "./format.ts";
+} from "./helpers.ts";
 
 test("pad2 zero-pads", () => {
   assert.equal(pad2(3), "03");

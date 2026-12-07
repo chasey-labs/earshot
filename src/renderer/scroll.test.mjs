@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureScrollAnchor, restoreScrollTop } from "./scroll.ts";
+import { captureScrollAnchor, restoreScrollTop } from "./helpers.ts";
 
 test("appending and inserting turns preserves the same visible sentence instead of jumping to the bottom", () => {
   const rows = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, timeMs: i * 1000, top: i * 100, height: 100 }));

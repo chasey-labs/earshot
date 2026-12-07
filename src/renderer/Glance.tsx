@@ -1,15 +1,18 @@
-import { ActionButton } from './ActionButton';
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RecordingLive } from "../shared/types";
-import { CloseIcon } from "./icons";
-import { scrollBehavior, shouldStickToBottom } from "./scroll";
+import { scrollBehavior, shouldStickToBottom } from "./helpers";
+import { RealtimeNotice, RecordingClock, StopRecording } from "./RecordingControls";
 import { Turns } from "./Turns";
-import { RecordingClock, RealtimeNotice, StopRecording } from "./RecordingControls";
+import { ActionButton, CloseIcon } from "./ui";
 
-function useReducedMotion(): boolean {
+export function Glance({ recording }: { recording: RecordingLive | null }) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true);
   const [reduced, setReduced] = useState(() =>
     typeof matchMedia !== "undefined" ? matchMedia("(prefers-reduced-motion: reduce)").matches : false,
   );
+  const turns = recording?.turns ?? [];
+  const tail = turns[turns.length - 1];
 
   useEffect(() => {
     const mq = matchMedia("(prefers-reduced-motion: reduce)");
@@ -17,20 +20,6 @@ function useReducedMotion(): boolean {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-
-  return reduced;
-}
-
-type GlanceProps = {
-  recording: RecordingLive | null;
-};
-
-export function Glance({ recording }: GlanceProps) {
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const stickRef = useRef(true);
-  const reducedMotion = useReducedMotion();
-  const turns = recording?.turns ?? [];
-  const tail = turns[turns.length - 1];
 
   useEffect(() => {
     const el = bodyRef.current;
@@ -44,9 +33,8 @@ export function Glance({ recording }: GlanceProps) {
 
   useLayoutEffect(() => {
     const el = bodyRef.current;
-    if (!el || !stickRef.current) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: scrollBehavior(reducedMotion) });
-  }, [turns.length, tail?.id, tail?.text, tail?.partial, reducedMotion]);
+    if (el && stickRef.current) el.scrollTo({ top: el.scrollHeight, behavior: scrollBehavior(reduced) });
+  }, [turns.length, tail?.id, tail?.text, tail?.partial, reduced]);
 
   return (
     <div className="glance">
@@ -56,7 +44,8 @@ export function Glance({ recording }: GlanceProps) {
           className="glance-close"
           title={recording?.phase === "finalize_failed" ? "隐藏浮窗，稍后可打开 Earshot 重试保存" : "隐藏浮窗，录音继续"}
           aria-label="隐藏浮窗"
-          action={window.earshot.hideGlance} failure="未能隐藏浮窗，请重试"
+          action={window.earshot.hideGlance}
+          failure="未能隐藏浮窗，请重试"
         >
           <CloseIcon />
         </ActionButton>
@@ -69,7 +58,9 @@ export function Glance({ recording }: GlanceProps) {
       </div>
       <footer className="glance-foot">
         {recording ? <RealtimeNotice recording={recording} compact /> : null}
-        <ActionButton className="btn text" action={window.earshot.showLibrary} failure="未能打开会话，请重试">查看完整文字</ActionButton>
+        <ActionButton className="btn text" action={window.earshot.showLibrary} failure="未能打开会话，请重试">
+          查看完整文字
+        </ActionButton>
       </footer>
     </div>
   );

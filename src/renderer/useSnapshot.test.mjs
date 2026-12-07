@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import { shareSnapshotTurns } from './snapshotPick.ts';
+import { shareSnapshotTurns } from './helpers.ts';
 
 test('library receives saved shortcuts, permission changes and deletion undo through the real snapshot hook', async () => {
   let rendered = {snap:null,error:null}, changed, unavailable = false, raw = { hasApiKey: true, sessions: [], recording: null, selected: null,
