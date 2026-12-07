@@ -8,7 +8,7 @@ import { hasWavBody, wavDurationMs } from "../store/wav.ts";
 import type { EmbedFn } from "../voiceprint/embed-run.ts";
 import { clustersFromTurns, identifySession } from "../voiceprint/pipeline.ts";
 import { classifyJobFailure } from "./fail-reason.ts";
-import { audioKey } from "../providers/asr-checkpoint.ts";
+import { audioKey } from "../providers/file-asr.ts";
 
 export type TranscribeFn = typeof transcribeFile;
 export type IdentifyFn = typeof identifySession;

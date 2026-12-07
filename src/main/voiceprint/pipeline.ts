@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { audioKey } from "../providers/asr-checkpoint.ts";
+import { audioKey } from "../providers/file-asr.ts";
 import type { SessionStore } from "../store/sessions.ts";
 import { readWavRange, s16leToFloat32, withWavReader } from "../store/wav.ts";
 import {

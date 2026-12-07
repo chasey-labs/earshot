@@ -648,7 +648,7 @@ test('saved diagnostics identify the failed stage without storing API keys or pr
 
 for (const bad of ['{', {}, {stage:'bogus'}, {stage:'poll'}, {stage:'done',rows:[{text:'ok',tStartMs:-1}]}]) {
   test(`damaged checkpoint blocks every network call: ${JSON.stringify(bad)}`, async t => {
-    const {audioKey}=await import('./asr-checkpoint.ts');
+    const {audioKey}=await import('./file-asr.ts');
     const dir=mkdtempSync(join(tmpdir(),'earshot-corrupt-checkpoint-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
     const filePath=join(dir,'audio.wav'),checkpointPath=join(dir,'task.json');writeFileSync(filePath,Buffer.alloc(64));
     const key=await audioKey(filePath,true);
