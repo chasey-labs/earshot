@@ -15,33 +15,22 @@ export function clusterName(index: number): string {
 
 export function speakerFromId(raw: unknown): string {
   if (typeof raw === "number" && Number.isFinite(raw)) return clusterName(raw);
-  if (typeof raw === "string") {
-    const match = raw.match(/(\d+)/);
-    if (match) return clusterName(Number(match[1]));
-  }
-  return "对方";
+  const match = typeof raw === "string" ? raw.match(/(\d+)/) : null;
+  return match ? clusterName(Number(match[1])) : "对方";
 }
 
-export function mergeTurns(mic: TranscriptTurn[], system: TranscriptTurn[]): TranscriptTurn[] {
-  return [...mic, ...system].sort((a, b) => {
-    if (a.tStartMs !== b.tStartMs) return a.tStartMs - b.tStartMs;
-    if (a.track === b.track) return 0;
-    return a.track === "you" ? -1 : 1;
-  });
-}
+const compareTurns = (a: TranscriptTurn, b: TranscriptTurn) =>
+  a.tStartMs - b.tStartMs || (a.track === b.track ? 0 : a.track === "you" ? -1 : 1);
 
-export function applyNames(turns: TranscriptTurn[], names: Record<string, string>): TranscriptTurn[] {
-  return turns.map((turn) => {
-    const mapped = names[turn.speaker];
-    return mapped ? { ...turn, speaker: mapped } : turn;
-  });
-}
+export const mergeTurns = (mic: TranscriptTurn[], system: TranscriptTurn[]): TranscriptTurn[] =>
+  [...mic, ...system].sort(compareTurns);
 
-export function readLiveJsonl(path: string): TranscriptTurn[] {
-  if (!existsSync(path)) return [];
-  const lines = readFileSync(path, "utf8").split("\n");
+export const applyNames = (turns: TranscriptTurn[], names: Record<string, string>): TranscriptTurn[] =>
+  Object.keys(names).length ? turns.map(turn => names[turn.speaker] ? { ...turn, speaker: names[turn.speaker] } : turn) : turns;
+
+export function parseLiveJsonl(raw: string): TranscriptTurn[] {
   const turns: TranscriptTurn[] = [];
-  for (const line of lines) {
+  for (const line of raw.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     try {
@@ -49,41 +38,35 @@ export function readLiveJsonl(path: string): TranscriptTurn[] {
       if (typeof row.id !== "string" || typeof row.text !== "string") continue;
       const track: Track = row.track === "you" ? "you" : "other";
       turns.push({
-        id: row.id,
-        track,
+        id: row.id, track,
         speaker: typeof row.speaker === "string" ? row.speaker : track === "you" ? "你" : "对方",
         tStartMs: typeof row.tStartMs === "number" ? row.tStartMs : 0,
         text: row.text,
       });
-    } catch {
-      // skip a corrupt line; the rest of the file still stands
-    }
+    } catch { /* skip corrupt line */ }
   }
-  return mergeTurns(turns.filter(turn => turn.track === "you"), turns.filter(turn => turn.track === "other"));
+  return turns.sort(compareTurns);
 }
 
-export function readRefinedFile(path: string): TranscriptTurn[] {
-  if (!existsSync(path)) return [];
-  try {
-    const raw = JSON.parse(readFileSync(path, "utf8")) as { turns?: unknown };
-    if (!Array.isArray(raw.turns)) return [];
-    return raw.turns.filter(isTurn);
-  } catch {
-    return [];
-  }
-}
+export const readLiveJsonl = (path: string): TranscriptTurn[] =>
+  existsSync(path) ? parseLiveJsonl(readFileSync(path, "utf8")) : [];
 
 function isTurn(value: unknown): value is TranscriptTurn {
   if (!value || typeof value !== "object") return false;
-  const row = value as Partial<TranscriptTurn>;
-  return (
-    typeof row.id === "string" &&
-    (row.track === "you" || row.track === "other") &&
-    typeof row.speaker === "string" &&
-    typeof row.tStartMs === "number" &&
-    typeof row.text === "string"
-  );
+  const r = value as Partial<TranscriptTurn>;
+  return typeof r.id === "string" && (r.track === "you" || r.track === "other")
+    && typeof r.speaker === "string" && typeof r.tStartMs === "number" && typeof r.text === "string";
 }
+
+export function parseRefinedJson(raw: string): TranscriptTurn[] {
+  try {
+    const data = JSON.parse(raw) as { turns?: unknown };
+    return Array.isArray(data.turns) ? data.turns.filter(isTurn) : [];
+  } catch { return []; }
+}
+
+export const readRefinedFile = (path: string): TranscriptTurn[] =>
+  existsSync(path) ? parseRefinedJson(readFileSync(path, "utf8")) : [];
 
 export function sessionTranscript(dir: string, currentRefined: string | null, names: Record<string, string>): TranscriptTurn[] {
   const refinedPath = currentRefined ? join(dir, currentRefined) : "";

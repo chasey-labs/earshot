@@ -1,13 +1,26 @@
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const KEY_FILE = "key";
 
+const cache = new Map<string, { stamp: string; value: string | null }>();
+
 export function readStoredKey(dir: string): string | null {
+  const path = join(dir, KEY_FILE);
+  let stamp = "missing";
+  try { const st = statSync(path); stamp = `${st.size}:${st.mtimeMs}:${st.ctimeMs}`; } catch {
+    cache.set(path, { stamp, value: null });
+    return null;
+  }
+  const hit = cache.get(path);
+  if (hit && hit.stamp === stamp) return hit.value;
   try {
-    const key = readFileSync(join(dir, KEY_FILE), "utf8").trim();
-    return key.length >= 8 ? key : null;
+    const key = readFileSync(path, "utf8").trim();
+    const value = key.length >= 8 ? key : null;
+    cache.set(path, { stamp, value });
+    return value;
   } catch {
+    cache.delete(path);
     return null;
   }
 }
@@ -19,4 +32,5 @@ export function writeStoredKey(dir: string, raw: string): void {
   const path = join(dir, KEY_FILE);
   writeFileSync(path, `${key}\n`, { mode: 0o600 });
   chmodSync(path, 0o600);
+  cache.delete(path);
 }
