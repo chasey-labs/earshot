@@ -40,7 +40,7 @@ const DECODER_DECODE = `(async () => {
   } finally { media.pause(); media.removeAttribute('src'); media.load(); URL.revokeObjectURL(url); }
 })()`;
 
-/** Decodes 16-bit PCM WAV directly in Node; falls back to an isolated sandboxed Chromium renderer for MP3/M4A/other codecs. */
+/** Decodes native 16 kHz mono PCM WAV in Node and uses an isolated Chromium renderer for other input. */
 export const decodeWithChromium: AudioDecoder = async (path, options) => {
   const check = () => { if (options.signal.aborted) throw new Error("已取消导入"); };
   check();

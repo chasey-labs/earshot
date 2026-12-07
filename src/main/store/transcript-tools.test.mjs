@@ -185,3 +185,58 @@ test('TXT and JSON export preserve a manual speaker correction on the microphone
     else assert.match(saved,/赵敏：共享麦克风确认的发言。/);
   }
 });
+
+test('search drops a session deleted on disk after warming the list', t => {
+  const { store, doc } = fixture(t);
+  assert.deepEqual(store.renameSession({ sessionId: doc.id, title: '已删除会话标题' }), { ok: true });
+  const query = { query: '已删除会话标题' };
+  assert.equal(store.listSummaries()[0].id, doc.id);
+  assert.equal(store.searchTranscripts(query).hits[0].sessionId, doc.id);
+  rmSync(store.sessionDir(doc.id), { recursive: true });
+  assert.deepEqual(store.searchTranscripts(query), { ok: true, hits: [], truncated: false });
+});
+
+test('search skips a document with an invalid ID and still finds healthy sessions', t => {
+  const { store, doc } = fixture(t);
+  const damaged = store.createRecording();
+  writeFileSync(join(store.sessionDir(damaged.id), 'session.json'), JSON.stringify({ ...damaged, id: 'invalid id' }));
+  let result;
+  assert.doesNotThrow(() => { result = store.searchTranscripts({ query: 'MatrixOne' }); });
+  assert.deepEqual(result.hits.map(hit => hit.sessionId), [doc.id]);
+});
+
+test('search and detail tolerate unreadable and malformed refined drafts', t => {
+  const { store, doc } = fixture(t);
+  const damaged = store.createRecording();
+  const dir = store.sessionDir(damaged.id);
+  writeFileSync(join(dir, 'malformed.json'), '{invalid');
+  for (const current of ['malformed.json', '.']) {
+    store.patchJobs(damaged.id, { refined: { status: 'done', current } });
+    let result, detail;
+    assert.doesNotThrow(() => { result = store.searchTranscripts({ query: 'MatrixOne' }); }, `search with ${current}`);
+    assert.deepEqual(result.hits.map(hit => hit.sessionId), [doc.id]);
+    assert.doesNotThrow(() => { detail = store.getDetail(damaged.id); }, `detail with ${current}`);
+    assert.deepEqual(detail.turns, []);
+  }
+});
+
+test('search returns the same hit and revision for escaped and literal Unicode', t => {
+  const { store, source, turns } = fixture(t);
+  const query = { query: '预算' };
+  const literal = store.searchTranscripts(query);
+  assert.equal(literal.hits[0].turnId, 'b');
+  assert.equal(literal.hits[0].snippet, turns[1].text);
+  assert.ok(literal.hits[0].revision);
+  writeFileSync(source, readFileSync(source, 'utf8').replace('预算', '\\u9884\\u7b97'));
+  assert.deepEqual(store.searchTranscripts(query), literal);
+});
+
+test('a document claiming another valid session ID cannot duplicate its search hit', t => {
+  const { store, doc } = fixture(t);
+  const damaged = store.createRecording();
+  const path = join(store.sessionDir(damaged.id), 'session.json');
+  writeFileSync(path, JSON.stringify({ ...doc }));
+  assert.equal(store.readSession(damaged.id), null);
+  const result = store.searchTranscripts({ query: 'MatrixOne' });
+  assert.deepEqual(result.hits.map(hit => hit.sessionId), [doc.id]);
+});

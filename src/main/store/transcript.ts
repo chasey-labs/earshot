@@ -48,9 +48,6 @@ export function parseLiveJsonl(raw: string): TranscriptTurn[] {
   return turns.sort(compareTurns);
 }
 
-export const readLiveJsonl = (path: string): TranscriptTurn[] =>
-  existsSync(path) ? parseLiveJsonl(readFileSync(path, "utf8")) : [];
-
 function isTurn(value: unknown): value is TranscriptTurn {
   if (!value || typeof value !== "object") return false;
   const r = value as Partial<TranscriptTurn>;
@@ -58,18 +55,42 @@ function isTurn(value: unknown): value is TranscriptTurn {
     && typeof r.speaker === "string" && typeof r.tStartMs === "number" && typeof r.text === "string";
 }
 
-export function parseRefinedJson(raw: string): TranscriptTurn[] {
-  try {
-    const data = JSON.parse(raw) as { turns?: unknown };
-    return Array.isArray(data.turns) ? data.turns.filter(isTurn) : [];
-  } catch { return []; }
+function parseRefinedTurns(raw: string): unknown[] {
+  const data: unknown = JSON.parse(raw);
+  if (!data || typeof data !== "object" || !("turns" in data) || !Array.isArray(data.turns)) {
+    throw new Error("精修稿格式无效");
+  }
+  return data.turns;
 }
 
-export const readRefinedFile = (path: string): TranscriptTurn[] =>
-  existsSync(path) ? parseRefinedJson(readFileSync(path, "utf8")) : [];
+export function parseRefinedJson(raw: string): TranscriptTurn[] {
+  try { return parseRefinedTurns(raw).filter(isTurn); }
+  catch { return []; }
+}
+
+function loadTranscriptFile(path: string, parse: (raw: string) => TranscriptTurn[]) {
+  try {
+    const raw = readFileSync(path, "utf8");
+    return { raw, parse: () => parse(raw) };
+  } catch {
+    // The artifact can disappear or be unreadable while the rest of the library is healthy.
+    return null;
+  }
+}
+
+export function readRefinedFile(path: string): TranscriptTurn[] {
+  const turns = parseRefinedTurns(readFileSync(path, "utf8"));
+  if (!turns.every(isTurn)) throw new Error("精修稿格式无效");
+  return turns;
+}
+
+export function loadTranscript(dir: string, currentRefined: string | null) {
+  const refinedPath = currentRefined ? join(dir, currentRefined) : "";
+  return refinedPath && existsSync(refinedPath)
+    ? loadTranscriptFile(refinedPath, parseRefinedJson)
+    : loadTranscriptFile(join(dir, "live.jsonl"), parseLiveJsonl);
+}
 
 export function sessionTranscript(dir: string, currentRefined: string | null, names: Record<string, string>): TranscriptTurn[] {
-  const refinedPath = currentRefined ? join(dir, currentRefined) : "";
-  const turns = refinedPath && existsSync(refinedPath) ? readRefinedFile(refinedPath) : readLiveJsonl(join(dir, "live.jsonl"));
-  return applyNames(turns, names);
+  return applyNames(loadTranscript(dir, currentRefined)?.parse() ?? [], names);
 }

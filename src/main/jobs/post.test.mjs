@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, test } from "node:test";
 import { createSessionStore } from "../store/sessions.ts";
 import { addVoiceprint } from "../voiceprint/book.ts";
@@ -574,4 +574,40 @@ for (const failedTrack of ['mic', 'system']) test(`speaker retry preserves the n
   assert.deepEqual(store.getDetail(doc.id).turns.map(row=>row.text),[`new ${succeeded}`]);
   assert.equal(store.readSession(doc.id).jobs.speakers.status,'failed');
   assert.equal(store.readSession(doc.id).jobs.refined.status,'failed');
+});
+
+test('speaker rerun preserves the current draft when its refined artifact is unreadable', async () => {
+  root = mkdtempSync(join(tmpdir(), 'earshot-post-unreadable-'));
+  const store = createSessionStore(root);
+  const doc = store.createRecording();
+  store.finalize(doc.id, 'complete');
+  const dir = store.sessionDir(doc.id);
+  const current = 'refined-v1.json';
+  mkdirSync(join(dir, current));
+  tinyWav(join(dir, 'mic.wav'));
+  tinyWav(join(dir, 'system.wav'));
+  store.patchJobs(doc.id, { refined: { status: 'done', current } });
+  const calls = [];
+  const run = () => processSession({
+    apiKey: 'fixture-only', store, sessionId: doc.id, mode: 'speakers',
+    transcribe: async ({ filePath }) => {
+      calls.push(basename(filePath));
+      return [{ tStartMs: 200, text: '新系统', speakerId: 0 }];
+    },
+  });
+
+  await run();
+  const reopened = createSessionStore(root);
+  assert.equal(reopened.readSession(doc.id).jobs.refined.current, current);
+  assert.equal(reopened.readSession(doc.id).jobs.refined.status, 'done');
+  assert.equal(reopened.readSession(doc.id).jobs.speakers.status, 'failed');
+  assert.deepEqual(calls, []);
+
+  rmSync(join(dir, current), { recursive: true });
+  writeFileSync(join(dir, current), JSON.stringify({
+    turns: [{ id: 'old-you', track: 'you', speaker: '你', tStartMs: 0, text: '保留麦克风' }],
+  }));
+  await run();
+  assert.deepEqual(calls, ['system.wav']);
+  assert.deepEqual(reopened.getDetail(doc.id).turns.map(turn => turn.text), ['保留麦克风', '新系统']);
 });
