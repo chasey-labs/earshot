@@ -14,10 +14,9 @@ import type {
   ActionResult, AppSnapshot, ExportTranscriptResult, PrivacyPane, RealtimeConnectionDetail, RealtimeStatus,
   RenameSessionInput, RenameSpeakerInput, RenameSpeakerResult, RetryJobInput, SaveKeyResult,
 } from "../shared/types";
-import { micRequestResult, startBlockers, type ProbePermissions } from "./capture/permissions";
+import { mapMediaStatus, micRequestResult, startBlockers, type ProbePermissions } from "./capture/permissions";
 import { startCapture } from "./capture/runtime";
 import { probeScreenPermission, requestScreenPermission } from "./capture/screen";
-import { mapMediaStatus } from "./capture/screen-status";
 import { createMacDictationBridge } from "./dictation/macos";
 import { createDictationRuntime } from "./dictation/runtime";
 import { exportTranscript } from "./export";
@@ -42,8 +41,7 @@ import { createSessionStore, isSessionId, type SessionStore } from "./store/sess
 import { assembleSnapshot } from "./store/snapshot";
 import { sessionHasWavBody } from "./store/wav";
 import { disposeVoiceprintWorker } from "./voiceprint/embed-run";
-import { createGlanceWindow } from "./windows/glance";
-import { createLibraryWindow } from "./windows/library";
+import { createGlanceWindow, createLibraryWindow } from "./windows/library";
 import { loadRenderer } from "./windows/load";
 import { createWindowNavigation } from "./windows/navigation";
 
