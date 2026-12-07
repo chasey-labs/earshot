@@ -3,7 +3,7 @@ import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
-import { parseSpeakerClusters, selectClusterPcm, clustersFromTurns } from "./select.ts";
+import { parseSpeakerClusters, selectClusterPcm, clustersFromTurns } from "./pipeline.ts";
 
 let root;
 
@@ -119,7 +119,7 @@ test("clustersFromTurns refuses guessed speech ends", () => {
 });
 
 test('voice samples use distinct audible regions and exclude known overlapping speakers', async () => {
-  const { selectVoiceSamples } = await import('./select.ts');
+  const { selectVoiceSamples } = await import('./pipeline.ts');
   root=mkdtempSync(join(tmpdir(),'earshot-quality-'));const path=join(root,'system.wav');writeToneWav(path,20);
   const audio=readFileSync(path);
   for(let i=0;i<20*16000;i++)audio.writeInt16LE(i<4*16000?0:Math.round(2000*Math.sin(i/20)),44+i*2);
@@ -133,7 +133,7 @@ test('voice samples use distinct audible regions and exclude known overlapping s
 });
 
 test('duplicate overlapping source spans cannot be counted as separate voice evidence',async()=>{
-  const {selectVoiceSamples}=await import('./select.ts');
+  const {selectVoiceSamples}=await import('./pipeline.ts');
   root=mkdtempSync(join(tmpdir(),'earshot-overlap-'));const path=join(root,'system.wav');writeToneWav(path,12);
   const audio=readFileSync(path);for(let i=0;i<12*16000;i++)audio.writeInt16LE(Math.round(2000*Math.sin(i/20)),44+i*2);writeFileSync(path,audio);
   const short={speaker:'A',segments:[{startMs:0,endMs:4000},{startMs:0,endMs:4000},{startMs:1000,endMs:4000}]};
@@ -144,7 +144,7 @@ test('duplicate overlapping source spans cannot be counted as separate voice evi
 });
 
 for(const quality of ['silence','clipped','overlap','other-track']) test(`signal screening handles ${quality}`,async()=>{
-  const {voiceEvidence}=await import('./evidence.ts');
+  const {voiceEvidence}=await import('./pipeline.ts');
   root=mkdtempSync(join(tmpdir(),'earshot-signal-screen-'));const path=join(root,'system.wav');writeToneWav(path,8);
   const audio=readFileSync(path);for(let i=0;i<8*16000;i++)audio.writeInt16LE(quality==='silence'?0:quality==='clipped'?32767:Math.round(2000*Math.sin(i/20)),44+i*2);writeFileSync(path,audio);
   const cluster={speaker:'A',segments:[{startMs:0,endMs:8000}]};
@@ -174,7 +174,7 @@ function qualitySignal(path, { gain = 1, noise = 0, dc = 0, seconds = 12, clippe
 }
 
 test('equivalent clean harmonic spans remain eligible after a 34dB gain reduction, with source PCM untouched', async () => {
-  const { selectVoiceSamples } = await import('./select.ts');
+  const { selectVoiceSamples } = await import('./pipeline.ts');
   root = mkdtempSync(join(tmpdir(), 'earshot-gain-invariant-'));
   const normal = join(root, 'normal.wav'), quiet = join(root, 'quiet.wav');
   qualitySignal(normal); qualitySignal(quiet, { gain: 0.02 });
@@ -190,7 +190,7 @@ test('equivalent clean harmonic spans remain eligible after a 34dB gain reductio
 });
 
 for (const gain of [1, 0.02]) test(`noise-dominated harmonic spans remain rejected at gain ${gain}`, async () => {
-  const { selectVoiceSamples } = await import('./select.ts');
+  const { selectVoiceSamples } = await import('./pipeline.ts');
   root = mkdtempSync(join(tmpdir(), 'earshot-noise-invariant-'));
   const path = join(root, 'noise.wav'); qualitySignal(path, { gain, noise: 14000 });
   const cluster = { speaker: 'controlled', segments: [{ startMs: 0, endMs: 12000 }] };
@@ -198,7 +198,7 @@ for (const gain of [1, 0.02]) test(`noise-dominated harmonic spans remain reject
 });
 
 for (const kind of ['quantization-floor', 'dc-only', 'hard-clipping', 'short']) test(`amplitude robustness still rejects ${kind}`, async () => {
-  const { selectVoiceSamples } = await import('./select.ts');
+  const { selectVoiceSamples } = await import('./pipeline.ts');
   root = mkdtempSync(join(tmpdir(), 'earshot-quality-boundary-'));
   const path = join(root, 'input.wav');
   qualitySignal(path, { gain: kind === 'quantization-floor' ? 0.0003 : kind === 'dc-only' ? 0 : 1,

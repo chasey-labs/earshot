@@ -1,6 +1,6 @@
 import { Menu, Tray, nativeImage } from 'electron';
 import type { CapturePhase } from '../shared/types';
-import { shortcutLabel, type ShortcutStatus } from '../shared/dictation';
+import { shortcutLabel, type ShortcutStatus } from '../shared/types';
 
 export function createMenubar(actions: {
   open: () => void; settings: () => void; start: () => void; stop: () => void; quit: () => void;

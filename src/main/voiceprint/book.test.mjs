@@ -65,7 +65,7 @@ test('legacy templates migrate with a stable identity and the three-template bou
 });
 
 test('model and source provenance are persisted and foreign model templates cannot match',async()=>{
-  const {VOICEPRINT_MODEL}=await import('./paths.ts');
+  const {VOICEPRINT_MODEL}=await import('./book.ts');
   root=mkdtempSync(join(tmpdir(),'earshot-book-model-'));const path=join(root,'people-voice.json');
   const source={sessionId:'fixture-session',artifact:'speakers-v1.json',cluster:'A',audioKey:'a'.repeat(64),track:'other',segments:[{startMs:0,endMs:4000}]};
   addVoiceprint(root,'张三',new Float32Array([1,0]),source);

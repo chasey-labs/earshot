@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { normalizeShortcut } from '../../shared/shortcuts';
+import { normalizeShortcut } from '../../shared/types';
 import { createPasteTarget, validSelection, type EditableSnapshot, type Selection } from './input-target';
 import { createPasteboardClient } from './pasteboard-client';
 import type { DictationBridge } from './runtime';

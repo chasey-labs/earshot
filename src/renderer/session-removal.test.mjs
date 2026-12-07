@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSessionRemover } from './session-removal.ts';
+import { createSessionRemover } from './helpers.ts';
 
 test('title and list deletion share one request and preserve its result', async () => {
   let release, calls = 0;

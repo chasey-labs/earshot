@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createShortcutSettings } from './shortcuts.ts';
-import { DEFAULT_SHORTCUTS } from '../../shared/dictation.ts';
+import { DEFAULT_SHORTCUTS } from '../../shared/types.ts';
 
 test('shortcut conflict retains saved configuration and old registrations, rolling back the other new key', t => {
   const root=mkdtempSync(join(tmpdir(),'earshot-keys-'));const keys=new Map();

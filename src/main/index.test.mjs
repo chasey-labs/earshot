@@ -10,7 +10,6 @@ import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as permissions from "./capture/permissions.ts";
-import * as screenStatus from "./capture/screen-status.ts";
 import * as sessions from "./store/sessions.ts";
 import * as snapshot from "./store/snapshot.ts";
 import * as wav from "./store/wav.ts";
@@ -82,7 +81,6 @@ async function launch(t, overrides = {}) {
       systemPreferences: { getMediaAccessStatus: () => "granted", isTrustedAccessibilityClient: () => false } },
     "./import-audio-electron": { decodeWithChromium: (...args) => overrides.decode?.(...args) },
     "./capture/permissions": permissions,
-    "./capture/screen-status": screenStatus,
     "./capture/screen": { installScreenPicker() {}, probeScreenPermission: () => "granted" },
     "./capture/runtime": { startCapture: async options => {
       calls.starts++;
@@ -122,10 +120,9 @@ async function launch(t, overrides = {}) {
     "./store/sessions": { isSessionId: sessions.isSessionId, createSessionStore: dir => { store = sessions.createSessionStore(dir); return store; } },
     "./store/snapshot": snapshot, "./store/wav": wav,
     "./speaker-names": speakerNamesModule,
-    "./voiceprint/enroll": { enrollSpeaker: async () => {} },
+    "./voiceprint/pipeline": { enrollSpeaker: async () => {} },
     "./export": exportsModule,
-    "./windows/glance": { createGlanceWindow: () => new Window() },
-    "./windows/library": { createLibraryWindow: () => new Window() },
+    "./windows/library": { createLibraryWindow: () => new Window(), createGlanceWindow: () => new Window() },
     "./windows/load": { loadRenderer() {} },
     "./windows/dictation": { createDictationWindow: () => ({ prepare() {}, show() {}, close() {} }) },
     "./windows/navigation": navigation,
@@ -558,9 +555,9 @@ const seekCompiled = ts.transpileModule(readFileSync(new URL('./index.ts', impor
 }).outputText;
 // Load production collaborators unchanged; only Electron/capture/window boundaries are controlled.
 const seekProductionModules = Object.fromEntries(await Promise.all([
-  './capture/permissions', './capture/screen-status', './jobs/orchestrate', './store/key',
+  './capture/permissions', './jobs/orchestrate', './store/key',
   './live', './playback', './live-transcriber', './store/sessions', './store/snapshot',
-  './store/wav', './voiceprint/enroll', './speaker-names', './export', './windows/navigation', './recording-actions',
+  './store/wav', './voiceprint/pipeline', './speaker-names', './export', './windows/navigation', './recording-actions',
 ].map(async name => [name, await import(`${name}.ts`)])));
 
 async function launchQueuedSeek(t) {
@@ -644,8 +641,7 @@ async function launchQueuedSeek(t) {
     },
     './capture/screen': { installScreenPicker() {}, probeScreenPermission: () => 'granted' },
     './capture/runtime': { startCapture() { throw new Error('Capture is outside this playback scenario'); } },
-    './windows/library': { createLibraryWindow: () => new Window() },
-    './windows/glance': { createGlanceWindow: () => new Window() },
+    './windows/library': { createLibraryWindow: () => new Window(), createGlanceWindow: () => new Window() },
     './windows/load': { loadRenderer() {} },
     './windows/dictation': { createDictationWindow: () => ({ prepare() {}, show() {}, close() {} }) },
   };

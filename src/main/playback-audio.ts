@@ -1,10 +1,11 @@
 import { closeSync, lstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
-import { inspectWav, type WavInfo } from "./voiceprint/wav.ts";
+import { buildWavHeader, inspectWav, type WavInfo } from "./store/wav.ts";
 
 const RATE = 16000;
 const HEADER_BYTES = 44;
 export const AUDIO_CHUNK_BYTES = 64 * 1024;
+const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 type AudioTrack = WavInfo & { path: string };
 
 function track(path: string): AudioTrack | null {
@@ -12,30 +13,19 @@ function track(path: string): AudioTrack | null {
     const file = lstatSync(path);
     if (!file.isFile() || file.isSymbolicLink()) return null;
     const info = inspectWav(path);
-    if (info.audioFormat !== 1 || info.sampleRate !== RATE || info.channels !== 1 || info.bitsPerSample !== 16 ||
-      info.dataBytes < 2 || info.dataBytes % 2 || info.dataOffset + info.dataBytes > file.size) return null;
+    if (info.audioFormat !== 1 || info.sampleRate !== RATE || info.channels !== 1 || info.bitsPerSample !== 16
+      || info.dataBytes < 2 || info.dataBytes % 2 || info.dataOffset + info.dataBytes > file.size) return null;
     return { ...info, path };
   } catch { return null; }
 }
 
-function header(dataBytes: number): Buffer {
-  const out = Buffer.alloc(HEADER_BYTES);
-  out.write("RIFF"); out.writeUInt32LE(dataBytes + 36, 4); out.write("WAVEfmt ", 8);
-  out.writeUInt32LE(16, 16); out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22);
-  out.writeUInt32LE(RATE, 24); out.writeUInt32LE(RATE * 2, 28);
-  out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34);
-  out.write("data", 36); out.writeUInt32LE(dataBytes, 40);
-  return out;
-}
-
 /** A virtual mono WAV: random reads mix matching sample offsets, with bounded memory. */
 export function openSessionAudio(dir: string) {
-  const tracks = ["mic.wav", "system.wav"].map(name => track(join(dir, name)))
-    .filter((value): value is AudioTrack => value !== null);
+  const tracks = ["mic.wav", "system.wav"].map(name => track(join(dir, name))).filter((v): v is AudioTrack => v !== null);
   if (!tracks.length) throw new Error("没有可播放的音轨，文件可能缺失或损坏");
   const dataBytes = Math.max(...tracks.map(t => t.dataBytes));
   if (dataBytes > 0xffffffff - 36) throw new Error("这场录音超出了 WAV 回听长度限制");
-  const prefix = header(dataBytes);
+  const prefix = buildWavHeader(dataBytes, RATE, 1);
   const byteLength = HEADER_BYTES + dataBytes;
 
   return {
@@ -52,32 +42,41 @@ export function openSessionAudio(dir: string) {
       }
       try { for (const info of tracks) opened.push({ info, fd: openSync(info.path, "r") }); }
       catch (error) { close(); throw error; }
+
+      function readTrackBytes(entry: { info: AudioTrack; fd: number }, dst: Buffer, dstOffset: number, pcmByteOffset: number, byteLen: number): void {
+        const available = Math.max(0, Math.min(byteLen, entry.info.dataBytes - pcmByteOffset));
+        if (available && readSync(entry.fd, dst, dstOffset, available, entry.info.dataOffset + pcmByteOffset) !== available) {
+          throw new Error("音轨在读取时发生变化");
+        }
+      }
+
       return {
         close,
         read(offset: number, length: number): Buffer {
           if (closed) throw new Error("音频读取已结束");
-          if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 0 ||
-            length > AUDIO_CHUNK_BYTES || offset + length > byteLength) throw new Error("无效的音频读取范围");
+          if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 0
+            || length > AUDIO_CHUNK_BYTES || offset + length > byteLength) throw new Error("无效的音频读取范围");
           const out = Buffer.alloc(length);
           if (offset < HEADER_BYTES) prefix.copy(out, 0, offset, Math.min(HEADER_BYTES, offset + length));
           const start = Math.max(offset, HEADER_BYTES);
           const end = offset + length;
           if (end <= start) return out;
+          if (opened.length === 1) {
+            readTrackBytes(opened[0]!, out, start - offset, start - HEADER_BYTES, end - start);
+            return out;
+          }
           const firstSample = Math.floor((start - HEADER_BYTES) / 2);
           const sampleCount = Math.ceil((end - HEADER_BYTES) / 2) - firstSample;
-          const mixed = Buffer.alloc(sampleCount * 2);
-          const inputs = opened.map(({ info, fd }) => {
-            const pcm = Buffer.alloc(sampleCount * 2);
-            const available = Math.max(0, Math.min(pcm.length, info.dataBytes - firstSample * 2));
-            if (available && readSync(fd, pcm, 0, available, info.dataOffset + firstSample * 2) !== available) {
-              throw new Error("音轨在读取时发生变化");
-            }
-            return pcm;
-          });
-          for (let i = 0; i < sampleCount; i++) {
-            const value = Math.round(inputs.reduce((sum, pcm) => sum + pcm.readInt16LE(i * 2), 0) / inputs.length);
-            mixed.writeInt16LE(value, i * 2);
-          }
+          const byteCount = sampleCount * 2;
+          const pcmOffset = firstSample * 2;
+          const pcmA = Buffer.alloc(byteCount), pcmB = Buffer.alloc(byteCount), mixed = Buffer.allocUnsafe(byteCount);
+          readTrackBytes(opened[0]!, pcmA, 0, pcmOffset, byteCount);
+          readTrackBytes(opened[1]!, pcmB, 0, pcmOffset, byteCount);
+          const a = new Int16Array(pcmA.buffer, pcmA.byteOffset, sampleCount);
+          const b = new Int16Array(pcmB.buffer, pcmB.byteOffset, sampleCount);
+          const m = new Int16Array(mixed.buffer, mixed.byteOffset, sampleCount);
+          if (LITTLE_ENDIAN) { for (let i = 0; i < sampleCount; i += 1) m[i] = (a[i]! + b[i]! + 1) >> 1; }
+          else { for (let i = 0; i < sampleCount; i += 1) mixed.writeInt16LE((pcmA.readInt16LE(i * 2) + pcmB.readInt16LE(i * 2) + 1) >> 1, i * 2); }
           const skip = (start - HEADER_BYTES) % 2;
           mixed.copy(out, start - offset, skip, skip + end - start);
           return out;
@@ -106,8 +105,10 @@ export function audioResponse(request: Request, audio: SessionAudio, authorized 
   const range = rangeHeader ? byteRange(rangeHeader, audio.byteLength) : [0, audio.byteLength - 1];
   if (!range) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${audio.byteLength}` } });
   const [start, end] = range;
-  const headers = new Headers({ "Content-Type": "audio/wav", "Accept-Ranges": "bytes",
-    "Content-Length": String(end - start + 1), "Cache-Control": "no-store" });
+  const headers = new Headers({
+    "Content-Type": "audio/wav", "Accept-Ranges": "bytes",
+    "Content-Length": String(end - start + 1), "Cache-Control": "no-store",
+  });
   if (rangeHeader) headers.set("Content-Range", `bytes ${start}-${end}/${audio.byteLength}`);
   const status = rangeHeader ? 206 : 200;
   if (request.method === "HEAD") return new Response(null, { status, headers });
@@ -122,7 +123,7 @@ export function audioResponse(request: Request, audio: SessionAudio, authorized 
     revocation?.removeEventListener("abort", abort);
     reader.close();
   }
-  function abort(): void { if (disposed) return; dispose(); controller.error(new Error("音频请求已结束")); }
+  function abort(): void { if (!disposed) { dispose(); controller.error(new Error("音频请求已结束")); } }
   const body = new ReadableStream<Uint8Array>({
     start(next) {
       controller = next;

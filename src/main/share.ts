@@ -3,7 +3,7 @@ import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ActionResult, CopyTranscriptInput, SessionDetail } from "../shared/types";
 import type { SessionStore } from "./store/sessions";
-import { clock, transcriptDocument } from "./transcript-document.ts";
+import { clock, transcriptDocument } from "./export.ts";
 
 // A derived file lives with its session, so removing the session also removes it.
 export function sharePath(sessionDir: string): string {

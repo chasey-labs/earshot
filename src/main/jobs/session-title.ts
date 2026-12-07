@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { ActionResult } from "../../shared/types";
-import { AUTO_TITLE_MIN_CHARACTERS, AUTO_TITLE_MIN_SECONDS } from "../../shared/auto-title.ts";
+import { AUTO_TITLE_MIN_CHARACTERS, AUTO_TITLE_MIN_SECONDS } from "../../shared/types.ts";
 import { generateSessionTitle } from "../providers/session-title.ts";
 import type { SessionStore } from "../store/sessions.ts";
 import { readRefinedFile } from "../store/transcript.ts";

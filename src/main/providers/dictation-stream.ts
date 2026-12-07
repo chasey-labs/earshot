@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { hotwordParameters } from './hotwords.ts';
 import { parseUsage, recordUsage } from './usage.ts';
 import { defaultSocketConnect, parseRealtimeMessage, type SocketConnect } from './realtime.ts';
-import type { ModelPrefs } from '../../shared/model-settings';
+import type { ModelPrefs } from '../../shared/types';
 
 /** Capture can start while the socket opens. Buffered frames drain as soon as the task is ready. */
 export function startDictationStream(opts: { apiKey: string; model: ModelPrefs['asr']; signal: AbortSignal; connect?: SocketConnect }) {

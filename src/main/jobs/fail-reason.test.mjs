@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyJobFailure } from "./fail-reason.ts";
+import { classifyJobFailure } from "./post.ts";
 
 test("classifyJobFailure maps auth errors to 密钥不对", () => {
   assert.equal(classifyJobFailure(new Error("HTTP 401 Unauthorized")), "密钥不对");

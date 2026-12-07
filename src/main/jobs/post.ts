@@ -1,33 +1,36 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TranscriptTurn } from "../../shared/types";
-import { transcribeFile, toSessionTurns, type FileAsrTurn } from "../providers/file-asr.ts";
+import { audioKey, toSessionTurns, transcribeFile, type FileAsrTurn } from "../providers/file-asr.ts";
 import type { SessionStore } from "../store/sessions.ts";
 import { mergeTurns, readRefinedFile, sessionTranscript } from "../store/transcript.ts";
-import { hasWavBody } from "../store/wav.ts";
+import { hasWavBody, wavDurationMs } from "../store/wav.ts";
 import type { EmbedFn } from "../voiceprint/embed-run.ts";
-import { identifySession } from "../voiceprint/identify.ts";
-import { clustersFromTurns } from "../voiceprint/select.ts";
-import { wavDurationMs } from "../voiceprint/wav.ts";
-import { classifyJobFailure } from "./fail-reason.ts";
-import { audioKey } from "../providers/asr-checkpoint.ts";
+import { clustersFromTurns, identifySession } from "../voiceprint/pipeline.ts";
 
 export type TranscribeFn = typeof transcribeFile;
 export type IdentifyFn = typeof identifySession;
 
+export function classifyJobFailure(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  if (msg === "提交结果未知") return "提交结果未知；再次重试可能重新计费";
+  if (msg === "云端任务未完成，请手动重试") return msg;
+  if (msg === "任务记录损坏") return "本机任务记录损坏，无法安全续跑";
+  if (msg === "云端任务已过期" || msg === "云端结果已过期") return "云端记录已过期，重试将重新处理录音";
+  if (/^转写服务请求失败：HTTP (429|5\d\d)$/.test(msg)) return "转写服务暂时不可用，请稍后重试";
+  if (/401|403|invalid.?api.?key|unauthorized|密钥/i.test(msg)) return "密钥不对";
+  if (/timeout|ETIMEDOUT|timed out|超时/i.test(msg)) return "转写超时";
+  if (/ECONN|ENOTFOUND|network|fetch failed|socket|网络/i.test(msg)) return "网络不通";
+  // Persist and display only fixed categories; never expose raw provider messages.
+  return "处理没完成";
+}
+
 export async function processSession(opts: {
-  apiKey: string;
-  store: SessionStore;
-  sessionId: string;
-  mode: "all" | "refined" | "speakers";
-  transcribe?: TranscribeFn;
-  identify?: IdentifyFn;
-  embed?: EmbedFn;
-  onChange?: () => void;
-  onRefinedReady?: (sessionId: string, signal?: AbortSignal) => void;
+  apiKey: string; store: SessionStore; sessionId: string; mode: "all" | "refined" | "speakers";
+  transcribe?: TranscribeFn; identify?: IdentifyFn; embed?: EmbedFn;
+  onChange?: () => void; onRefinedReady?: (sessionId: string, signal?: AbortSignal) => void;
   onFail?: (job: "refined" | "speakers", reason: string) => void;
-  signal?: AbortSignal;
-  retryUncertainSubmission?: boolean;
+  signal?: AbortSignal; retryUncertainSubmission?: boolean;
 }): Promise<void> {
   const transcribe = opts.transcribe ?? transcribeFile;
   const identify = opts.identify ?? identifySession;
@@ -56,51 +59,48 @@ export async function processSession(opts: {
     const canSystem = hasWavBody(systemPath);
     if (!canMic && !canSystem) throw new Error("没有可转写的音轨");
 
-    let micTurns: TranscriptTurn[] = [];
-    let micError: unknown;
-    let systemError: unknown;
     const sourceKeys: { you?: string; other?: string } = {};
     const fallback = sessionTranscript(dir, doc.jobs.refined.current, {});
     const refinedPath = doc.jobs.refined.current ? join(dir, doc.jobs.refined.current) : null;
     const reuseRefined = !sharedMicrophone && opts.mode === "speakers" && refinedPath && existsSync(refinedPath) ? refinedPath : null;
-    if (reuseRefined) {
-      micTurns = readRefinedFile(reuseRefined).filter((row) => row.track === "you");
-    }
-    if (!reuseRefined && canMic) {
+
+    async function runTrack(
+      track: "you" | "other", filePath: string, diarize: boolean, checkpointFile: string,
+    ): Promise<{ rows: FileAsrTurn[]; error?: unknown }> {
       try {
-        sourceKeys.you = await audioKey(micPath, sharedMicrophone && wantSpeakers, opts.signal);
-        micTurns = toSessionTurns(
-          await transcribe({ apiKey: opts.apiKey, filePath: micPath, diarize: sharedMicrophone && wantSpeakers, signal: opts.signal,
-            checkpointPath: join(dir, sharedMicrophone && wantSpeakers ? "asr-mic-speakers.json" : "asr-mic.json"),
-            inputKey: sourceKeys.you, retryUncertainSubmission: opts.retryUncertainSubmission }),
-          "you",
-          sharedMicrophone && wantSpeakers,
-          sharedMicrophone,
-        );
-        checkCanceled();
-      } catch (err) { checkCanceled(); micError = err; micTurns = fallback.filter(row => row.track === "you"); }
+        const key = await audioKey(filePath, diarize, opts.signal);
+        sourceKeys[track] = key;
+        const rows = await transcribe({
+          apiKey: opts.apiKey, filePath, diarize, signal: opts.signal,
+          checkpointPath: join(dir, checkpointFile), inputKey: key, retryUncertainSubmission: opts.retryUncertainSubmission,
+        });
+        return { rows };
+      } catch (error) {
+        return { rows: [], error };
+      }
     }
 
-    let systemRows: FileAsrTurn[] = [];
-    if (canSystem) {
-      try {
-        sourceKeys.other = await audioKey(systemPath, wantSpeakers, opts.signal);
-        systemRows = await transcribe({
-          apiKey: opts.apiKey,
-          filePath: systemPath,
-          diarize: wantSpeakers,
-          signal: opts.signal,
-          checkpointPath: join(dir, wantSpeakers ? "asr-system-speakers.json" : "asr-system.json"),
-          inputKey: sourceKeys.other,
-          retryUncertainSubmission: opts.retryUncertainSubmission,
-        });
-        checkCanceled();
-        systemSucceeded = true;
-      } catch (err) { checkCanceled(); systemError = err; }
-    } else {
-      systemSucceeded = true;
-    }
-    const systemTurns = systemError ? fallback.filter(row => row.track === "other") : toSessionTurns(systemRows, "other", wantSpeakers);
+    const micDiarize = sharedMicrophone && wantSpeakers;
+    const emptyTrack = Promise.resolve<{ rows: FileAsrTurn[]; error?: unknown }>({ rows: [] });
+    // Transcribe mic and system tracks concurrently to cut dual-track turnaround ~2x.
+    const [micRes, systemRes] = await Promise.all([
+      reuseRefined ? Promise.resolve(null)
+        : canMic ? runTrack("you", micPath, micDiarize, micDiarize ? "asr-mic-speakers.json" : "asr-mic.json")
+          : emptyTrack,
+      canSystem ? runTrack("other", systemPath, wantSpeakers, wantSpeakers ? "asr-system-speakers.json" : "asr-system.json")
+        : emptyTrack,
+    ]);
+    checkCanceled();
+
+    const micError = micRes?.error;
+    const systemError = systemRes.error;
+    systemSucceeded = !canSystem || !systemError;
+    const micTurns: TranscriptTurn[] = reuseRefined
+      ? readRefinedFile(reuseRefined).filter(row => row.track === "you")
+      : micError ? fallback.filter(row => row.track === "you")
+        : canMic ? toSessionTurns(micRes!.rows, "you", micDiarize, sharedMicrophone) : [];
+    const systemTurns = systemError ? fallback.filter(row => row.track === "other") : toSessionTurns(systemRes.rows, "other", wantSpeakers);
+
     const missingSpeakers = wantSpeakers && ((!systemError && systemTurns.some(row => row.speaker === "对方"))
       || (sharedMicrophone && !micError && micTurns.some(row => row.speaker === "现场")));
     if (sharedMicrophone && micError) systemSucceeded = false;
@@ -113,9 +113,7 @@ export async function processSession(opts: {
     let previousKeys: typeof sourceKeys | undefined;
     try { previousKeys = refinedPath ? JSON.parse(readFileSync(refinedPath, "utf8")).sourceKeys : undefined; } catch { /* legacy or absent draft */ }
     const sameSource = previousKeys && previousKeys.other === sourceKeys.other && (!sharedMicrophone || previousKeys.you === sourceKeys.you);
-    const sameSystem = sameSource && JSON.stringify(fallback.filter(row => row.speaker !== "你")) === JSON.stringify(turns.filter(row => row.speaker !== "你"));
-    // Bind legacy maps before advancing the transcript, so interruption cannot
-    // attach their labels to a new grouping. Keep corrections as historical evidence.
+    const sameSystem = sameSource && JSON.stringify(fallback.filter(r => r.speaker !== "你")) === JSON.stringify(turns.filter(r => r.speaker !== "你"));
     writeFileSync(join(dir, `${refinedName}.previous-names.json`), JSON.stringify({ artifact: doc.jobs.refined.current, names: previousNames }), { mode: 0o600 });
     opts.store.writeNames(opts.sessionId, previousNames);
     writeFileSync(join(dir, refinedName), `${JSON.stringify({ turns, sourceKeys }, null, 2)}\n`, { mode: 0o600 });
@@ -123,13 +121,9 @@ export async function processSession(opts: {
     let speakersName: string | undefined;
     if (wantSpeakers && systemSucceeded && !missingSpeakers) {
       speakersName = opts.store.nextArtifact(opts.sessionId, "speakers");
-      const speakers = [...new Set(turns.filter(row => row.speaker !== "你").map(row => row.speaker))];
+      const speakers = [...new Set(turns.filter(r => r.speaker !== "你").map(r => r.speaker))];
       let durationMs = 0;
-      try {
-        durationMs = wavDurationMs(systemPath);
-      } catch {
-        durationMs = 0;
-      }
+      try { durationMs = wavDurationMs(systemPath); } catch { durationMs = 0; }
       const clusters = clustersFromTurns(systemTurns, durationMs);
       if (sharedMicrophone && canMic) clusters.push(...clustersFromTurns(micTurns, wavDurationMs(micPath), "you"));
       writeFileSync(join(dir, speakersName), `${JSON.stringify({ speakers, clusters }, null, 2)}\n`);
@@ -148,38 +142,26 @@ export async function processSession(opts: {
   } catch (err) {
     const cancelled = Boolean(opts.signal?.aborted);
     const reason = cancelled ? "已取消" : classifyJobFailure(err);
-    if (!cancelled) console.error("[earshot] post job failed", opts.sessionId, reason);
+    const nextState = { status: cancelled ? "canceled" as const : "failed" as const, reason: cancelled ? null : reason };
     if (!cancelled) {
+      console.error("[earshot] post job failed", opts.sessionId, reason);
       if (opts.mode === "speakers") opts.onFail?.("speakers", reason);
       else {
         opts.onFail?.("refined", reason);
         if (wantSpeakers && !(systemSucceeded && published)) opts.onFail?.("speakers", reason);
       }
     }
-    if (opts.mode === "speakers") {
-      opts.store.patchJobs(opts.sessionId, {
-        refined: published ? { status: cancelled ? "canceled" : "failed", reason: cancelled ? null : reason } : { ...prevRefined },
-        speakers: { status: cancelled ? "canceled" : "failed", reason: cancelled ? null : reason },
-      });
-    } else {
-      opts.store.patchJobs(opts.sessionId, {
-        refined: { status: cancelled ? "canceled" : "failed", reason: cancelled ? null : reason },
-        speakers: wantSpeakers && !(systemSucceeded && published) ? { status: cancelled ? "canceled" : "failed", reason: cancelled ? null : reason } : undefined,
-      });
-    }
+    opts.store.patchJobs(opts.sessionId, opts.mode === "speakers"
+      ? { refined: published ? nextState : { ...prevRefined }, speakers: nextState }
+      : { refined: nextState, speakers: wantSpeakers && !(systemSucceeded && published) ? nextState : undefined });
   }
 
   const after = opts.store.readSession(opts.sessionId);
   if (!opts.signal?.aborted && after?.jobs.refined.status === "done") {
-    try { opts.onRefinedReady?.(opts.sessionId, opts.signal); }
-    catch { /* Optional naming must not change ASR or speaker results. */ }
+    try { opts.onRefinedReady?.(opts.sessionId, opts.signal); } catch { /* optional naming */ }
   }
   if (!opts.signal?.aborted && after?.jobs.speakers.status === "done") {
-    try {
-      await identify({ store: opts.store, sessionId: opts.sessionId, embed: opts.embed, signal: opts.signal });
-    } catch {
-      // voiceprint must not change refined/speakers job status
-    }
+    try { await identify({ store: opts.store, sessionId: opts.sessionId, embed: opts.embed, signal: opts.signal }); } catch { /* voiceprint optional */ }
   }
   opts.onChange?.();
 }

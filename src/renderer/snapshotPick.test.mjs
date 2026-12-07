@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { glanceRecordingEqual, shareSnapshotTurns } from "./snapshotPick.ts";
-import { scrollBehavior, shouldStickToBottom } from "./scroll.ts";
+import { glanceRecordingEqual, shareSnapshotTurns } from "./helpers.ts";
+import { scrollBehavior, shouldStickToBottom } from "./helpers.ts";
 
 test("shouldStickToBottom when near bottom", () => {
   assert.equal(shouldStickToBottom(900, 1000, 100, 48), true);

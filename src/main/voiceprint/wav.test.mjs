@@ -3,7 +3,7 @@ import { closeSync, ftruncateSync, mkdtempSync, openSync, rmSync, writeSync } fr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
-import { readWavRange, s16leToFloat32, wavDurationMs } from "./wav.ts";
+import { readWavRange, s16leToFloat32, wavDurationMs } from "../store/wav.ts";
 
 let root;
 

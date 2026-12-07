@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { selectSessionRows } from './session-selection.ts';
+import { selectSessionRows } from './helpers.ts';
 const visible = ['recording-a', 'input-a', 'input-b', 'recording-b', 'input-c'];
 const empty = { ids: [], anchor: null };
 

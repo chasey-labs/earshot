@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { createSessionStore } from "../store/sessions.ts";
 import { hasAnyVoiceprint, readVoiceBook } from "./book.ts";
-import { enrollSpeaker } from "./enroll.ts";
+import { enrollSpeaker } from "./pipeline.ts";
 
 let root;
 
@@ -43,7 +43,7 @@ test('a named cloud cluster containing inconsistent voices is not learned', asyn
 });
 
 test('shared microphone speakers enroll from microphone audio and can be recognized in a later meeting', async () => {
-  const {identifySession}=await import('./identify.ts');
+  const {identifySession}=await import('./pipeline.ts');
   root=mkdtempSync(join(tmpdir(),'earshot-mic-person-'));const store=createSessionStore(root);
   function meeting(){const doc=store.createRecording();store.finalize(doc.id,'complete');store.patchJobs(doc.id,{speakers:{status:'done',current:'speakers-v1.json'}});
     const dir=store.sessionDir(doc.id);writeToneWav(join(dir,'mic.wav'),8);
@@ -299,7 +299,7 @@ test('incomplete new grouping never enrolls a new name from old cluster audio', 
 });
 
 for(const seconds of [4,5.999,6]) test(`evidence eligibility at ${seconds} seconds is shared by enrollment and identification`,async()=>{
-  const {identifySession}=await import('./identify.ts');const {addVoiceprint}=await import('./book.ts');
+  const {identifySession}=await import('./pipeline.ts');const {addVoiceprint}=await import('./book.ts');
   root=mkdtempSync(join(tmpdir(),'earshot-duration-evidence-'));const store=createSessionStore(root),doc=store.createRecording();store.finalize(doc.id,'complete');
   const dir=store.sessionDir(doc.id);writeToneWav(join(dir,'system.wav'),8);
   store.patchJobs(doc.id,{speakers:{status:'done',current:'speakers-v1.json'}});

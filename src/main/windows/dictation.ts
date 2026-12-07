@@ -1,6 +1,6 @@
 import { BrowserWindow, screen } from 'electron';
 import { loadRenderer, rendererPreloadPath } from './load';
-import type { DictationState } from '../../shared/dictation';
+import type { DictationState } from '../../shared/types';
 
 export function createDictationWindow() {
   let win: BrowserWindow | null = null, loaded = false;

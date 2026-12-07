@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MATCH_THRESHOLD, assignClusters, cosine } from "./match.ts";
+import { MATCH_THRESHOLD, assignClusters, cosine } from "./book.ts";
 
 function vec(...values) {
   return new Float32Array(values);

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RealtimeConnectionDetail, RealtimeStatus, RealtimeTrackConnection, Track } from "../shared/types";
 import { createRealtimeSession, type RealtimeFailure, type RealtimeSentence, type RealtimeSession, type SocketConnect } from "./providers/realtime.ts";
-import type { RealtimeEvent } from "./realtime-events.ts";
+import type { RealtimeEvent } from "./live.ts";
 
 const RETRY_DELAYS = [1000, 2000, 4000, 8000, 16000];
 const TRACKS = ["you", "other"] as const;

@@ -7,8 +7,8 @@ import { createSessionStore } from './store/sessions.ts';
 import { createSpeakerNames } from './speaker-names.ts';
 import { createPcmWavWriter } from './store/wav.ts';
 import { readVoiceBook } from './voiceprint/book.ts';
-import { enrollSpeaker } from './voiceprint/enroll.ts';
-import { identifySession } from './voiceprint/identify.ts';
+import { enrollSpeaker } from './voiceprint/pipeline.ts';
+import { identifySession } from './voiceprint/pipeline.ts';
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'earshot-names-'));

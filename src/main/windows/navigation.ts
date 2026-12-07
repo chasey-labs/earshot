@@ -2,11 +2,8 @@ type WindowPort = { show: () => void; showInactive: () => void; hide: () => void
 
 /** Window navigation never owns capture: closing a surface only changes visibility. */
 export function createWindowNavigation(opts: {
-  library: () => WindowPort;
-  glance: (create?: boolean) => WindowPort | null;
-  recordingId: () => string | null;
-  select: (id: string) => void;
-  opened?: () => void;
+  library: () => WindowPort; glance: (create?: boolean) => WindowPort | null;
+  recordingId: () => string | null; select: (id: string) => void; opened?: () => void;
 }) {
   return {
     openLibrary(): void {
@@ -23,9 +20,7 @@ export function createWindowNavigation(opts: {
       opts.library().hide();
       opts.glance(true)?.showInactive();
     },
-    hideGlance(): void {
-      opts.glance()?.hide();
-    },
+    hideGlance(): void { opts.glance()?.hide(); },
     closeLibrary(quitting: boolean): boolean {
       if (quitting) return true;
       opts.library().hide();

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { parseUsage, recordUsage } from './usage.ts';
-import type { ModelPrefs } from '../../shared/model-settings';
+import type { ModelPrefs } from '../../shared/types';
 export async function polishDictation(opts: { apiKey: string; text: string; model: Exclude<ModelPrefs['polish'], 'off'>; signal: AbortSignal }): Promise<string> {
   const usageId = randomUUID(), at = Date.now();
   recordUsage({ id: usageId, at, model: opts.model, kind: 'polish', measurement: 'local', outcome: 'uncertain' });

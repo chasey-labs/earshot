@@ -4,16 +4,11 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export function resolvePreloadPath(dir: string): string {
-  const cjs = join(dir, "index.js");
-  const mjs = join(dir, "index.mjs");
-  if (existsSync(cjs)) return cjs;
-  if (existsSync(mjs)) return mjs;
-  return cjs;
+  const cjs = join(dir, "index.js"), mjs = join(dir, "index.mjs");
+  return !existsSync(cjs) && existsSync(mjs) ? mjs : cjs;
 }
 
-export function rendererPreloadPath(): string {
-  return resolvePreloadPath(join(__dirname, "../preload"));
-}
+export const rendererPreloadPath = (): string => resolvePreloadPath(join(__dirname, "../preload"));
 
 /** The build replaces this mode with a literal; a production app cannot enable it through its launch environment. */
 export function developmentRendererUrl(): string | null {
@@ -43,29 +38,25 @@ export function sameRendererDocument(actual: string, expected: string): boolean 
 
 export function loadRendererPage(win: BrowserWindow, page: string, hash?: string): Promise<void> {
   const expected = rendererPageUrl(page, hash);
-  const preventNavigation = (event: Electron.Event, url: string): void => {
-    if (!sameRendererDocument(url, expected)) event.preventDefault();
-  };
-  win.webContents.on("will-navigate", preventNavigation);
-  win.webContents.on("will-redirect", preventNavigation);
+  const guard = (event: Electron.Event, url: string) => { if (!sameRendererDocument(url, expected)) event.preventDefault(); };
+  win.webContents.on("will-navigate", guard);
+  win.webContents.on("will-redirect", guard);
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  return developmentRendererUrl() ? win.loadURL(expected)
-    : win.loadFile(join(__dirname, "../renderer", page), hash ? { hash } : {});
+  return developmentRendererUrl() ? win.loadURL(expected) : win.loadFile(join(__dirname, "../renderer", page), hash ? { hash } : {});
 }
 
 /** Each capture surface has its own in-memory session; unrelated windows never receive media permission. */
 export function configureCapturePermissions(win: BrowserWindow, page: string): void {
   const expected = rendererPageUrl(page);
+  const okFrame = (contents: Electron.WebContents | null, isMainFrame?: boolean) =>
+    !win.isDestroyed() && contents === win.webContents && isMainFrame !== false && sameRendererDocument(contents.getURL(), expected);
   win.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
-    callback(!win.isDestroyed() && contents === win.webContents && details.isMainFrame !== false
-      && sameRendererDocument(contents.getURL(), expected)
+    callback(okFrame(contents, details.isMainFrame)
       && (!details.requestingUrl || sameRendererDocument(details.requestingUrl, expected))
       && (permission === "media" || (page === "capture.html" && permission === "display-capture")));
   });
   win.webContents.session.setPermissionCheckHandler((contents, permission, _origin, details) =>
-    !win.isDestroyed() && contents === win.webContents && details.isMainFrame !== false
-      && sameRendererDocument(contents.getURL(), expected)
-      && permission === "media");
+    okFrame(contents, details.isMainFrame) && permission === "media");
 }
 
 export function loadRenderer(win: BrowserWindow, hash?: string): void {

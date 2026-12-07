@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { workBarMessage } from "./workBar.ts";
+import { workBarMessage } from "./helpers.ts";
 
 test("workBarMessage only mentions running jobs", () => {
   assert.equal(workBarMessage({ live: "done", refined: "running", speakers: "idle" }), "正在转写录音");

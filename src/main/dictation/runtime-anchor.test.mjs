@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourceLoader } from '../../../scripts/test-source-loader.mjs';
-import { DEFAULT_SHORTCUTS } from '../../shared/dictation.ts';
+import { DEFAULT_SHORTCUTS } from '../../shared/types.ts';
 
 function fixture(t, bridge = {}, delivery = 'preview') {
   const root = mkdtempSync(join(tmpdir(), 'earshot-runtime-anchor-'));

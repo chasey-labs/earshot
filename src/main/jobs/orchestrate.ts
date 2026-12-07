@@ -4,8 +4,13 @@ import { repairSessionWavs, sessionDurationSec } from "../store/wav.ts";
 import { processSession } from "./post.ts";
 
 export type JobMode = "all" | "refined" | "speakers";
-
 export type JobFailReasons = Map<string, { refined?: string; speakers?: string }>;
+export type PostQueue = {
+  store: SessionStore; jobsInFlight: Set<string>; jobAbort: Map<string, AbortController>;
+  jobFailReasons: JobFailReasons; pending?: Map<string, Promise<void>>; apiKey: string | null;
+  process?: typeof processSession; onChange?: () => void;
+  onRefinedReady?: (sessionId: string, signal?: AbortSignal) => void;
+};
 
 const limits = new WeakMap<Set<string>, { active: number; waiting: (() => void)[] }>();
 
@@ -14,37 +19,22 @@ function runBounded(key: Set<string>, signal: AbortSignal, work: () => Promise<v
   limits.set(key, limit);
   return new Promise((resolve, reject) => {
     const abort = () => {
-      const index = limit.waiting.indexOf(start);
-      if (index >= 0) limit.waiting.splice(index, 1);
+      const idx = limit.waiting.indexOf(start);
+      if (idx >= 0) limit.waiting.splice(idx, 1);
       try { canceled(); resolve(); } catch (err) { reject(err); }
     };
     const start = () => {
       signal.removeEventListener("abort", abort);
       if (signal.aborted) { abort(); return; }
-      limit.active++;
+      limit.active += 1;
       let task: Promise<void>;
       try { task = work(); } catch (err) { task = Promise.reject(err); }
-      task.then(resolve, reject).finally(() => {
-        limit.active--;
-        limit.waiting.shift()?.();
-      });
+      task.then(resolve, reject).finally(() => { limit.active -= 1; limit.waiting.shift()?.(); });
     };
     if (limit.active < 2) start();
     else { limit.waiting.push(start); signal.addEventListener("abort", abort, { once: true }); }
   });
 }
-
-export type PostQueue = {
-  store: SessionStore;
-  jobsInFlight: Set<string>;
-  jobAbort: Map<string, AbortController>;
-  jobFailReasons: JobFailReasons;
-  pending?: Map<string, Promise<void>>;
-  apiKey: string | null;
-  process?: typeof processSession;
-  onChange?: () => void;
-  onRefinedReady?: (sessionId: string, signal?: AbortSignal) => void;
-};
 
 export function queuePost(queue: PostQueue, sessionId: string, mode: JobMode, retryUncertainSubmission = false): ActionResult {
   if (queue.jobsInFlight.has(sessionId)) return { ok: false, error: "正在处理" };
@@ -65,12 +55,7 @@ export function queuePost(queue: PostQueue, sessionId: string, mode: JobMode, re
   const run = queue.process ?? processSession;
   const apiKey = queue.apiKey;
   const pending = runBounded(queue.jobsInFlight, ac.signal, () => run({
-    apiKey,
-    store: queue.store,
-    sessionId,
-    mode,
-    signal: ac.signal,
-    retryUncertainSubmission,
+    apiKey, store: queue.store, sessionId, mode, signal: ac.signal, retryUncertainSubmission,
     onFail: (job, reason) => {
       const row = queue.jobFailReasons.get(sessionId) ?? {};
       row[job] = reason;
@@ -88,9 +73,7 @@ export function queuePost(queue: PostQueue, sessionId: string, mode: JobMode, re
     queue.jobAbort.delete(sessionId);
     queue.pending?.delete(sessionId);
     queue.onChange?.();
-  }).catch(() => {
-    // process 自己记失败；这里只保证 finally 清完后不把拒绝漏成未处理
-  });
+  }).catch(() => {});
   queue.pending?.set(sessionId, pending);
   return { ok: true };
 }
@@ -114,22 +97,11 @@ export function cancelJob(queue: PostQueue, sessionId: string): ActionResult {
   return { ok: true };
 }
 
-export function finishRecordingJobs(
-  queue: PostQueue,
-  sessionId: string,
-  reason: "stop" | "crash" | "quit",
-): void {
-  if (reason !== "quit") {
-    void queuePost(queue, sessionId, "all");
-    return;
+export function finishRecordingJobs(queue: PostQueue, sessionId: string, reason: "stop" | "crash" | "quit"): void {
+  if (reason !== "quit") { void queuePost(queue, sessionId, "all"); return; }
+  if (!queue.store.patchJobs(sessionId, { refined: { status: "failed" }, speakers: { status: "failed" } })) {
+    throw new Error("找不到待保存的会话");
   }
-  // 退出时来不及跑精修/分离：标 failed，下次打开会库能看到「没完成 · 重试」，
-  // 不能让有音轨的场次落进「complete + idle + 无入口」的死角
-  const saved = queue.store.patchJobs(sessionId, {
-    refined: { status: "failed" },
-    speakers: { status: "failed" },
-  });
-  if (!saved) throw new Error("找不到待保存的会话");
 }
 
 export function recoverStuckJobs(queue: PostQueue): void {
@@ -141,48 +113,31 @@ export function recoverStuckJobs(queue: PostQueue): void {
       });
       continue;
     }
-    if (!queue.apiKey) continue;
-    if (row.status === "recording") continue;
-    if (row.jobs.refined !== "running" && row.jobs.speakers !== "running") continue;
+    if (!queue.apiKey || row.status === "recording" || (row.jobs.refined !== "running" && row.jobs.speakers !== "running")) continue;
     void queuePost(queue, row.id, row.jobs.refined === "running" ? "all" : "speakers");
   }
 }
 
-export function settleSession(
-  store: SessionStore,
-  sessionId: string,
-  startedAt: string,
-  code: number | null,
-  stoppedAt = new Date().toISOString(),
-): void {
+export function settleSession(store: SessionStore, sessionId: string, startedAt: string, code: number | null, stoppedAt = new Date().toISOString()): void {
   const dir = store.sessionDir(sessionId);
   repairSessionWavs(dir);
   const wall = Math.max(0, Math.floor((Date.parse(stoppedAt) - Date.parse(startedAt)) / 1000));
-  const saved = store.finalize(sessionId, code === 0 ? "complete" : "incomplete", {
-    durationSec: sessionDurationSec(dir, wall),
-    endedAt: stoppedAt,
-  });
-  if (!saved) throw new Error("找不到待保存的会话");
+  if (!store.finalize(sessionId, code === 0 ? "complete" : "incomplete", { durationSec: sessionDurationSec(dir, wall), endedAt: stoppedAt })) {
+    throw new Error("找不到待保存的会话");
+  }
 }
 
 export function abortRecordingStart(opts: {
-  store: SessionStore;
-  sessionId: string;
-  stopRealtime: () => void;
-  clearLive: () => void;
-  stoppedAt?: string;
+  store: SessionStore; sessionId: string; stopRealtime: () => void; clearLive: () => void; stoppedAt?: string;
 }): void {
   opts.stopRealtime();
   if (!opts.store.discardEmptyRecording(opts.sessionId)) {
-    const doc = opts.store.readSession(opts.sessionId);
-    if (!doc) throw new Error("找不到待保存的会话");
+    if (!opts.store.readSession(opts.sessionId)) throw new Error("找不到待保存的会话");
     const dir = opts.store.sessionDir(opts.sessionId);
     repairSessionWavs(dir);
-    const saved = opts.store.finalize(opts.sessionId, "incomplete", {
-      live: "idle", endedAt: opts.stoppedAt,
-      durationSec: sessionDurationSec(dir, 0),
-    });
-    if (!saved) throw new Error("找不到待保存的会话");
+    if (!opts.store.finalize(opts.sessionId, "incomplete", { live: "idle", endedAt: opts.stoppedAt, durationSec: sessionDurationSec(dir, 0) })) {
+      throw new Error("找不到待保存的会话");
+    }
   }
   opts.clearLive();
 }
