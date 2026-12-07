@@ -1,6 +1,6 @@
 # 安装与更新 / Installation
 
-**Earshot 0.1.0 Apple Silicon 预览版**：[下载页面](https://github.com/chasey-myagi/earshot/releases/tag/v0.1.0)。本版是未公证预览，适合愿意接受已知限制的测试用户。
+**Earshot 0.1.0 Apple Silicon 预览版**：[下载页面](https://github.com/chasey-labs/earshot/releases/tag/v0.1.0)。本版是未公证预览，适合愿意接受已知限制的测试用户。
 
 ## 先确认适用范围
 
@@ -52,7 +52,7 @@ Key 在本机以 `0600` 明文文件保存，转写音频直接发往 DashScope�
 
 ## 反馈
 
-在 [Issues](https://github.com/chasey-myagi/earshot/issues) 提供版本、macOS 版本、芯片、复现步骤、预期/实际结果及合成示例。不要上传密钥、私人会话、原始录音或完整 Application Support。安全问题通过 [私密漏洞报告](https://github.com/chasey-myagi/earshot/security/advisories/new) 提交。
+在 [Issues](https://github.com/chasey-labs/earshot/issues) 提供版本、macOS 版本、芯片、复现步骤、预期/实际结果及合成示例。不要上传密钥、私人会话、原始录音或完整 Application Support。安全问题通过 [私密漏洞报告](https://github.com/chasey-labs/earshot/security/advisories/new) 提交。
 
 ## English quick guide
 

@@ -17,14 +17,14 @@ Earshot combines microphone and system audio recording, live and post-recording 
 
 ## Download and install
 
-Download the [0.1.0 Apple Silicon preview](https://github.com/chasey-myagi/earshot/releases/tag/v0.1.0) for **macOS 26.4 or later**. This preview is development-signed and **not notarized**; Gatekeeper may require an explicit exception. Read the [installation guide](docs/install.md) before opening it. Download an Earshot binary asset, not GitHub’s automatically generated source archive. Only macOS 26.7 has been tested locally; other supported OS versions and a fresh Mac installation remain unverified.
+Download the [0.1.0 Apple Silicon preview](https://github.com/chasey-labs/earshot/releases/tag/v0.1.0) for **macOS 26.4 or later**. This preview is development-signed and **not notarized**; Gatekeeper may require an explicit exception. Read the [installation guide](docs/install.md) before opening it. Download an Earshot binary asset, not GitHub’s automatically generated source archive. Only macOS 26.7 has been tested locally; other supported OS versions and a fresh Mac installation remain unverified.
 
 ## Build and run
 
 The current packaged target is Apple Silicon, macOS 26.4 or later. Use Node.js 22.18 or newer and npm. Install Xcode Command Line Tools if a native dependency needs to compile. Intel Macs are not validated.
 
 ```sh
-git clone https://github.com/chasey-myagi/earshot.git
+git clone https://github.com/chasey-labs/earshot.git
 cd earshot
 npm ci
 npm run fetch:voiceprint

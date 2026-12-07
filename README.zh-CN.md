@@ -17,14 +17,14 @@
 
 ## 下载安装
 
-下载 [0.1.0 Apple Silicon 预览版](https://github.com/chasey-myagi/earshot/releases/tag/v0.1.0)，要求 **macOS 26.4 或更新版本**。本版采用开发签名，**未公证**，Gatekeeper 可能需要你明确允许打开。请先阅读[安装指南](docs/install.md)。下载 Earshot 安装附件；Source code 压缩包是源码。当前仅在 macOS 26.7 本机验证，其他系统版本和全新 Mac 安装仍未验证。
+下载 [0.1.0 Apple Silicon 预览版](https://github.com/chasey-labs/earshot/releases/tag/v0.1.0)，要求 **macOS 26.4 或更新版本**。本版采用开发签名，**未公证**，Gatekeeper 可能需要你明确允许打开。请先阅读[安装指南](docs/install.md)。下载 Earshot 安装附件；Source code 压缩包是源码。当前仅在 macOS 26.7 本机验证，其他系统版本和全新 Mac 安装仍未验证。
 
 ## 从源码构建
 
 当前安装包目标为 Apple Silicon、macOS 26.4 或更新版本；需要 Node.js 22.18 或更新版本、npm。原生依赖需要编译时安装 Xcode Command Line Tools。Intel Mac 尚未验证。
 
 ```sh
-git clone https://github.com/chasey-myagi/earshot.git
+git clone https://github.com/chasey-labs/earshot.git
 cd earshot
 npm ci
 npm run fetch:voiceprint

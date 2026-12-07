@@ -1,6 +1,6 @@
 # GitHub 预览版发布流程
 
-当前版本：**Earshot 0.1.0 Apple Silicon Preview**，标签 `v0.1.0`，GitHub 标记 **Pre-release**。下载页和附件以 [GitHub Release](https://github.com/chasey-myagi/earshot/releases/tag/v0.1.0) 为准。
+本流程用于准备 **Earshot 0.2.0 Apple Silicon Preview**，标签 `v0.2.0`，GitHub 标记 **Pre-release**。已公开的安装版本及附件见 [GitHub Releases](https://github.com/chasey-labs/earshot/releases)。
 
 本版面向愿意配置自己的北京 DashScope Key、接受中文界面和预览限制的测试用户。没有 Earshot 账号、托管中继或自动更新服务。
 
@@ -10,22 +10,22 @@
 | --- | --- |
 | 项目入口 | [README](../README.md)、[中文说明](../README.zh-CN.md) |
 | 安装、权限、更新、卸载 | [install.md](install.md) |
-| 版本说明与限制 | [releases/v0.1.0.md](releases/v0.1.0.md) |
+| 版本说明与限制 | [releases/v0.2.0.md](releases/v0.2.0.md) |
 | 数据与云请求边界 | [privacy.md](privacy.md) |
 | 验证与历史证据范围 | [validation.md](validation.md) |
 | 依赖及模型许可 | [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)、[licenses](../licenses) |
-| 安装附件 | `Earshot-0.1.0-macos-arm64.zip` |
+| 安装附件 | `Earshot-0.2.0-macos-arm64.zip` |
 | 下载校验 | `SHA256SUMS.txt` |
 | 版本来源 | `release-manifest.json`：源码 commit、锁文件、平台、运行时、模型和 ZIP 哈希 |
 | 源码 | GitHub 对应标签自动生成的 Source code 归档 |
-| 反馈与安全 | [Issues](https://github.com/chasey-myagi/earshot/issues)、[私密漏洞报告](https://github.com/chasey-myagi/earshot/security/advisories/new) |
+| 反馈与安全 | [Issues](https://github.com/chasey-labs/earshot/issues)、[私密漏洞报告](https://github.com/chasey-labs/earshot/security/advisories/new) |
 
-首版 ZIP 包含 App、Electron/native runtime、CAM++ 模型和许可证。用户无需 Node.js、npm 或单独下载模型。DMG、PKG、Intel/Universal、Homebrew 和自动更新不是本版交付项。
+预览 ZIP 包含 App、Electron/native runtime、CAM++ 模型和许可证。用户无需 Node.js、npm 或单独下载模型。DMG、PKG、Intel/Universal、Homebrew 和自动更新未提供。
 
 ## 兼容性与签名决策
 
 - 仅 arm64，最低 macOS **26.4**。当前上游 ONNX Runtime 二进制的 Mach-O 部署目标为 26.4，已核对 npm 官方包与本机安装文件一致。App plist 已统一为 26.4，打包前检查 native runtime 不能超过公开声明。
-- 仅 macOS 26.7 做过本机验证。最低部署目标不是最低系统的完整实机验收；26.4 实机、Intel、所有系统版本组合并未通过。
+- 0.2.0 的本机打包验证使用 macOS 27.3。26.4 实机、全新 Mac 和其他系统版本仍待验证。
 - 当前使用 Apple Development 签名，未公证。该签名通过完整性检查，不等同于 Developer ID 分发身份或 Gatekeeper 接受。
 - 本机没有可用 Developer ID Application 身份，因此本版明确作为**未公证预览**发布。全新 Mac 的首次安装仍未验证，用户可能需要按 [Apple 官方说明](https://support.apple.com/en-us/102445) 为可信来源应用明确允许打开。不提供全局关闭 Gatekeeper 的脚本。
 - 普通用户的完整分发链路仍需 Developer ID、适合 Electron 的 Hardened Runtime/entitlements、公证和 staple，再验证互联网首次打开。没有把这些未完成事项标为通过。
@@ -43,7 +43,7 @@ npm audit --audit-level=high
 npm run prepare:release
 ```
 
-`prepare:release` 拒绝未提交或新出现的未跟踪源码文件，固定完整 HEAD，要求模型哈希正确，再构建、签名、检查最低系统版本并生成 `release/0.1.0/` 的三个附件。已有版本输出目录会导致拒绝，避免静默覆盖。输出目录不入 Git。修改或重签名后要重新打包和生成哈希。
+`prepare:release` 拒绝未提交或新出现的未跟踪源码文件，固定完整 HEAD，要求模型哈希正确，再构建、签名、检查最低系统版本并生成 `release/0.2.0/` 的三个附件。已有版本输出目录会导致拒绝，避免静默覆盖。输出目录不入 Git。修改或重签名后要重新打包和生成哈希。
 
 `package-app.mjs` 检查 Electron、权限、koffi 和声纹动态库的 native 部署目标。权限模块无运行用途的 `obj.target` 中间文件不再复制到最终包；许可证和真正的 `.node` 文件保留。
 
@@ -61,7 +61,7 @@ npm run prepare:release
 
 ## 内容与许可检查
 
-当前源码、Git 历史和包内文本做过常见 provider/GitHub/AWS/私钥模式检查，未发现命中；包内未发现个人会话、录音、Key 或签名私钥，也没有指向包外的符号链接。这是有范围的模式和文件名检查，不是无泄漏保证。npm audit 当前报告 0 项漏洞，不覆盖所有 native runtime 风险。
+0.1.0 的源码、Git 历史和包内文本做过常见凭据模式检查。发布 0.2.0 时，CI 对锁文件运行 `npm audit --audit-level=high`。Electron、Vite、undici 和 source-map-js 已升级，修复了 0.1.0 锁文件触发的 4 项高危告警。扫描范围取决于 npm 的公告库，原生运行时需要单独评估。
 
 App 包含项目 MIT、Electron/Chromium、native runtime 和 CAM++ 模型 notices；模型 SHA-256 固定为 `f682b514c05d947ee3fa91cd6ec6c5c7543479a128373fa29b1faedccd21fd11`。源代码、模型和依赖保留各自许可。截图或演示只能使用合成会话，不能公开当前正式界面中的私人历史。
 
