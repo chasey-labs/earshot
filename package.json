@@ -1,6 +1,6 @@
 {
   "name": "earshot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "macOS meeting recording and voice input. Local storage, direct DashScope BYOK.",
@@ -40,9 +40,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/chasey-myagi/earshot.git"
+    "url": "https://github.com/chasey-labs/earshot.git"
   },
   "bugs": {
-    "url": "https://github.com/chasey-myagi/earshot/issues"
+    "url": "https://github.com/chasey-labs/earshot/issues"
   }
 }

@@ -40,7 +40,7 @@ const runtimeVersions = Object.fromEntries(['electron', 'koffi', 'node-mac-permi
 writeFileSync(join(output, 'SHA256SUMS.txt'), `${sha256}  ${name}\n`);
 writeFileSync(join(output, 'release-manifest.json'), JSON.stringify({
   schemaVersion: 1, version, tag: `v${version}`, channel: 'preview',
-  repository: 'https://github.com/chasey-myagi/earshot', sourceCommit,
+  repository: 'https://github.com/chasey-labs/earshot', sourceCommit,
   lockfileSha256: digest(join(root, 'package-lock.json')), bundleId: PROD_BUNDLE_ID,
   architecture: 'arm64', minimumMacOS: MIN_MACOS_VERSION,
   buildHostMacOS: run('sw_vers', ['-productVersion']), runtimeVersions,
