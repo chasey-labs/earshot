@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSessionStore } from '../store/sessions.ts';
 import { createSessionTitles } from './session-title.ts';
+import { buildWavHeader } from '../store/wav.ts';
 import { createSessionDeletion } from '../session-deletion.ts';
+import { processSession } from './post.ts';
 
 function deferred() {
   let resolve;
@@ -196,4 +198,59 @@ test('auto-title keeps an unreadable draft pending and generates once the draft 
   assert.equal(h.calls.length, 1);
   assert.equal(h.store.readSession(doc.id).autoTitle.state, 'applied');
   assert.equal(h.store.readSession(doc.id).title, '产品发布安排');
+});
+
+
+test('a mixed refined draft stays visible while automatic publishing rejects its invalid turn', async t => {
+  const h = fixture(t);
+  const text = '项目交接。'.repeat(60);
+  const doc = h.recording({ text });
+  const dir = h.store.sessionDir(doc.id);
+  const current = doc.jobs.refined.current;
+  const path = join(dir, current);
+  const { turns } = JSON.parse(readFileSync(path, 'utf8'));
+  turns.push({ id: 'missing-text', track: 'other', speaker: '小 A', tStartMs: 500 });
+  writeFileSync(path, JSON.stringify({ turns }));
+  const pcm = Buffer.alloc(32_000);
+  const wav = Buffer.concat([buildWavHeader(pcm.length), pcm]);
+  writeFileSync(join(dir, 'mic.wav'), wav);
+  writeFileSync(join(dir, 'system.wav'), wav);
+
+  const assertVisible = store => {
+    assert.deepEqual(store.getDetail(doc.id).turns.map(turn => turn.text), [text]);
+    const result = store.searchTranscripts({ query: '项目交接' });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.hits.map(hit => [hit.sessionId, hit.turnId]), [[doc.id, 'one']]);
+  };
+  assertVisible(h.store);
+
+  await h.titles.start(doc.id);
+  let transcriptions = 0;
+  await processSession({
+    apiKey: 'fixture-only', store: h.store, sessionId: doc.id, mode: 'speakers',
+    transcribe: async () => {
+      transcriptions++;
+      return [{ tStartMs: 500, text: '系统音轨', speakerId: 0 }];
+    },
+    identify: async () => {},
+  });
+
+  const reopened = createSessionStore(h.root);
+  const saved = reopened.readSession(doc.id);
+  assert.deepEqual({
+    current: saved.jobs.refined.current,
+    refined: saved.jobs.refined.status,
+    speakers: saved.jobs.speakers.status,
+    autoTitle: saved.autoTitle.state,
+    titleRequests: h.calls.length,
+    transcriptions,
+  }, {
+    current,
+    refined: 'done',
+    speakers: 'failed',
+    autoTitle: 'pending',
+    titleRequests: 0,
+    transcriptions: 0,
+  });
+  assertVisible(reopened);
 });
