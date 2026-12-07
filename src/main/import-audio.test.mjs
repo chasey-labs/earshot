@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, writeFile, readFile, readdir, stat, truncate, mkdir } from 'node:fs/promises';
-import { rmSync } from 'node:fs';
+import { rmSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { importAudio, AUDIO_IMPORT_LIMITS } from './import-audio.ts';
+import { importAudio, tryDecodePcmWav, AUDIO_IMPORT_LIMITS } from './import-audio.ts';
+import { buildWavHeader } from './store/wav.ts';
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'earshot-import-test-'));
@@ -87,4 +88,23 @@ test('a closing progress consumer cannot report failure after metadata was commi
   const result = await importAudio({ ...h.input, onProgress: () => { throw Error('UI was closed'); } });
   assert.equal(h.commits.length, 1);
   assert.ok((await stat(join(h.sessionsRoot, result.id, 'system.wav'))).size > 44);
+});
+
+
+test('a WAV shortened during decoding cannot commit partial audio', async t => {
+  const h = await fixture(t);
+  const sourcePath = join(h.sessionsRoot, '..', 'short-read.wav');
+  const chunkBytes = AUDIO_IMPORT_LIMITS.chunkBytes;
+  const header = buildWavHeader(chunkBytes * 2);
+  await writeFile(sourcePath, Buffer.concat([header, Buffer.alloc(chunkBytes * 2)]));
+  const decode = (path, options) => tryDecodePcmWav(path, {
+    ...options,
+    onPCM: bytes => {
+      options.onPCM(bytes);
+      truncateSync(path, header.length + chunkBytes);
+    },
+  });
+  await assert.rejects(importAudio({ ...h.input, sourcePath, decode }), /音频文件在转换时发生变化/);
+  assert.deepEqual(h.commits, []);
+  assert.deepEqual(await readdir(h.sessionsRoot), []);
 });

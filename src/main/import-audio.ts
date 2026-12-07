@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { chmod, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
-import { floatToS16le, resampleFloat } from "../shared/pcm.ts";
 import { createPcmWavWriter, inspectWav } from "./store/wav.ts";
 
 // Chromium's decoder materializes the encoded file and decoded channels. Bound both.
@@ -16,9 +15,7 @@ export type AudioDecoder = (path: string, options: {
   onProgress?: (progress: number) => void;
 }) => Promise<{ durationSec: number }>;
 
-const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
-
-/** Streaming Node fast-path for standard 16-bit PCM WAV; returns null so non-PCM or compressed files fall back to Chromium. */
+/** Streams native 16 kHz mono PCM. Chromium handles WAVs that need channel mixing or resampling. */
 export async function tryDecodePcmWav(filePath: string, options: {
   signal: AbortSignal; onPCM: (bytes: Uint8Array) => void; onProgress?: (progress: number) => void;
 }): Promise<{ durationSec: number } | null> {
@@ -31,58 +28,32 @@ export async function tryDecodePcmWav(filePath: string, options: {
     fileSize = (await stat(filePath)).size;
     info = inspectWav(filePath);
   } catch { return null; }
-  if (info.audioFormat !== 1 || info.bitsPerSample !== 16 || info.channels < 1 || info.channels > 8
-    || info.sampleRate < 8000 || info.sampleRate > 192_000 || info.dataBytes <= 0
-    || info.dataBytes % (info.channels * 2) !== 0 || info.dataOffset + info.dataBytes > fileSize) return null;
+  if (info.audioFormat !== 1 || info.bitsPerSample !== 16 || info.channels !== 1
+    || info.sampleRate !== AUDIO_IMPORT_LIMITS.sampleRate || info.dataBytes <= 0
+    || info.dataBytes % 2 !== 0 || info.dataOffset + info.dataBytes > fileSize) return null;
 
-  const frameBytes = info.channels * 2;
-  const totalFrames = info.dataBytes / frameBytes;
-  const inputDurationSec = totalFrames / info.sampleRate;
-  if (!Number.isFinite(inputDurationSec) || inputDurationSec <= 0) return null;
-  if (inputDurationSec > AUDIO_IMPORT_LIMITS.durationSec) throw new Error("音频最长 30 分钟；请先分段再导入");
+  const durationSec = info.dataBytes / (2 * AUDIO_IMPORT_LIMITS.sampleRate);
+  if (durationSec > AUDIO_IMPORT_LIMITS.durationSec) throw new Error("音频最长 30 分钟；请先分段再导入");
 
   const handle = await open(filePath, constants.O_RDONLY);
   try {
+    const buffer = Buffer.allocUnsafe(AUDIO_IMPORT_LIMITS.chunkBytes);
     let offset = 0;
-    let emittedSamples = 0;
-    const chunkBytes = Math.floor(AUDIO_IMPORT_LIMITS.chunkBytes / frameBytes) * frameBytes;
-    const buf = Buffer.allocUnsafe(chunkBytes);
-    const passthrough = info.sampleRate === AUDIO_IMPORT_LIMITS.sampleRate && info.channels === 1;
-    const scale = 1 / (32768 * info.channels);
-
     while (offset < info.dataBytes) {
       check();
-      const wanted = Math.min(chunkBytes, info.dataBytes - offset);
-      const { bytesRead } = await handle.read(buf, 0, wanted, info.dataOffset + offset);
-      if (bytesRead <= 0) break;
-      const aligned = bytesRead - (bytesRead % frameBytes);
-      if (!aligned) break;
-      offset += aligned;
-
-      if (passthrough) {
-        options.onPCM(buf.subarray(0, aligned));
-        emittedSamples += aligned >> 1;
-      } else {
-        const frames = aligned / frameBytes;
-        const mono = new Float32Array(frames);
-        const view = LITTLE_ENDIAN && (buf.byteOffset & 1) === 0 ? new Int16Array(buf.buffer, buf.byteOffset, aligned >> 1) : null;
-        for (let f = 0; f < frames; f += 1) {
-          let sum = 0;
-          const base = f * info.channels;
-          for (let c = 0; c < info.channels; c += 1) sum += view ? view[base + c]! : buf.readInt16LE((base + c) * 2);
-          mono[f] = sum * scale;
-        }
-        const resampled = info.sampleRate === AUDIO_IMPORT_LIMITS.sampleRate
-          ? mono : resampleFloat(mono, info.sampleRate, AUDIO_IMPORT_LIMITS.sampleRate);
-        const encoded = floatToS16le(resampled);
-        for (let pos = 0; pos < encoded.byteLength; pos += AUDIO_IMPORT_LIMITS.chunkBytes) {
-          options.onPCM(encoded.subarray(pos, Math.min(encoded.byteLength, pos + AUDIO_IMPORT_LIMITS.chunkBytes)));
-        }
-        emittedSamples += resampled.length;
+      const wanted = Math.min(buffer.length, info.dataBytes - offset);
+      let filled = 0;
+      while (filled < wanted) {
+        const { bytesRead } = await handle.read(buffer, filled, wanted - filled, info.dataOffset + offset + filled);
+        if (bytesRead === 0) throw new Error("音频文件在转换时发生变化，请重试");
+        filled += bytesRead;
       }
+      check();
+      options.onPCM(buffer.subarray(0, filled));
+      offset += filled;
       options.onProgress?.((offset / info.dataBytes) * 100);
     }
-    return { durationSec: emittedSamples / AUDIO_IMPORT_LIMITS.sampleRate };
+    return { durationSec };
   } finally { await handle.close(); }
 }
 
