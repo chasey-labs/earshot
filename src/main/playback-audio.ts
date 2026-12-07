@@ -1,6 +1,6 @@
 import { closeSync, lstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
-import { inspectWav, type WavInfo } from "./voiceprint/wav.ts";
+import { inspectWav, type WavInfo } from "./store/wav.ts";
 
 const RATE = 16000;
 const HEADER_BYTES = 44;

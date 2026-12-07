@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
-import { VOICEPRINT_MODEL, findVoiceprintModel } from "./paths.ts";
+import { VOICEPRINT_MODEL, findVoiceprintModel } from "./book.ts";
 
 let root;
 

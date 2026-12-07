@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { createSessionStore } from "../store/sessions.ts";
 import { addVoiceprint } from "./book.ts";
-import { identifySession } from "./identify.ts";
+import { identifySession } from "./pipeline.ts";
 
 let root;
 

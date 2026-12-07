@@ -6,9 +6,9 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { extractEmbedding, loadSherpa } from "./embed.ts";
-import { MATCH_THRESHOLD, cosine } from "./match.ts";
-import { findVoiceprintModel } from "./paths.ts";
-import { readWavRange, s16leToFloat32, wavDurationMs } from "./wav.ts";
+import { MATCH_THRESHOLD, cosine } from "./book.ts";
+import { findVoiceprintModel } from "./book.ts";
+import { readWavRange, s16leToFloat32, wavDurationMs } from "../store/wav.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const SR_FILES = ["speaker1_a_cn_16k.wav", "speaker1_b_cn_16k.wav", "speaker2_a_cn_16k.wav"];

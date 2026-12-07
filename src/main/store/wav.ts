@@ -126,18 +126,27 @@ export function s16leToFloat32(pcm: Buffer): Float32Array {
   return out;
 }
 
+function readRangeFromFd(fd: number, info: WavInfo, startMs: number, endMs: number): Buffer {
+  const bytesPerSample = (info.bitsPerSample / 8) * info.channels;
+  if (bytesPerSample <= 0) return Buffer.alloc(0);
+  const startSample = Math.max(0, Math.floor((startMs * info.sampleRate) / 1000));
+  const endSample = Math.max(startSample, Math.ceil((endMs * info.sampleRate) / 1000));
+  const startByte = startSample * bytesPerSample;
+  const length = Math.max(0, Math.min((endSample - startSample) * bytesPerSample, info.dataBytes - startByte));
+  const buf = Buffer.alloc(length);
+  if (length > 0) readSync(fd, buf, 0, length, info.dataOffset + startByte);
+  return buf;
+}
+
 export function readWavRange(path: string, startMs: number, endMs: number): Buffer {
+  const fd = openSync(path, "r");
+  try { return readRangeFromFd(fd, inspectWavFd(fd), startMs, endMs); } finally { closeSync(fd); }
+}
+
+export function withWavReader<T>(path: string, fn: (info: WavInfo, readRange: (startMs: number, endMs: number) => Buffer) => T): T {
   const fd = openSync(path, "r");
   try {
     const info = inspectWavFd(fd);
-    const bytesPerSample = (info.bitsPerSample / 8) * info.channels;
-    if (bytesPerSample <= 0) return Buffer.alloc(0);
-    const startSample = Math.max(0, Math.floor((startMs * info.sampleRate) / 1000));
-    const endSample = Math.max(startSample, Math.ceil((endMs * info.sampleRate) / 1000));
-    const startByte = startSample * bytesPerSample;
-    const length = Math.max(0, Math.min((endSample - startSample) * bytesPerSample, info.dataBytes - startByte));
-    const buf = Buffer.alloc(length);
-    if (length > 0) readSync(fd, buf, 0, length, info.dataOffset + startByte);
-    return buf;
+    return fn(info, (startMs, endMs) => readRangeFromFd(fd, info, startMs, endMs));
   } finally { closeSync(fd); }
 }

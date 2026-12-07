@@ -4,11 +4,9 @@ import type { TranscriptTurn } from "../../shared/types";
 import { transcribeFile, toSessionTurns, type FileAsrTurn } from "../providers/file-asr.ts";
 import type { SessionStore } from "../store/sessions.ts";
 import { mergeTurns, readRefinedFile, sessionTranscript } from "../store/transcript.ts";
-import { hasWavBody } from "../store/wav.ts";
+import { hasWavBody, wavDurationMs } from "../store/wav.ts";
 import type { EmbedFn } from "../voiceprint/embed-run.ts";
-import { identifySession } from "../voiceprint/identify.ts";
-import { clustersFromTurns } from "../voiceprint/select.ts";
-import { wavDurationMs } from "../voiceprint/wav.ts";
+import { clustersFromTurns, identifySession } from "../voiceprint/pipeline.ts";
 import { classifyJobFailure } from "./fail-reason.ts";
 import { audioKey } from "../providers/asr-checkpoint.ts";
 

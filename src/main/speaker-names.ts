@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { ActionResult, RenameSpeakerInput, RenameSpeakerResult } from "../shared/types";
 import type { SessionStore } from "./store/sessions.ts";
 import { sessionTranscript } from "./store/transcript.ts";
-import { readRegistrations, writeRegistrations, type RegistrationState } from "./voiceprint/registration.ts";
-import { enrollSpeaker } from "./voiceprint/enroll.ts";
+import { readRegistrations, writeRegistrations, type RegistrationState } from "./voiceprint/book.ts";
+import { enrollSpeaker } from "./voiceprint/pipeline.ts";
 
 type UndoState = { before: Record<string, string>; expiresAt: number; pendingRoots: string[] };
 type Registration = {

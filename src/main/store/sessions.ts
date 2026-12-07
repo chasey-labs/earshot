@@ -7,7 +7,7 @@ import {
   type SessionDetail, type SessionJobs, type SessionStatus, type SessionSummary, type TranscriptSearchResult,
 } from "../../shared/types.ts";
 import { refreshSharedTranscript } from "../share.ts";
-import { readRegistrations } from "../voiceprint/registration.ts";
+import { readRegistrations } from "../voiceprint/book.ts";
 import { writeJson } from "./json.ts";
 import { parseLiveJsonl, parseRefinedJson, sessionTranscript } from "./transcript.ts";
 import { changeBookmark, changeTurn, readBookmarks, readCorrectedTurns, searchSessions, type SearchCandidate } from "./transcript-tools.ts";
