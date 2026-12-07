@@ -5,9 +5,6 @@ import { writeJson } from "../store/json.ts";
 
 export const HTTP_BASE = "https://dashscope.aliyuncs.com";
 export const PRICING_DATE = "2026-09-08";
-export const PRICING_SOURCE = "https://help.aliyun.com/zh/model-studio/model-pricing";
-export const BILLING_SOURCE = "https://help.aliyun.com/zh/model-studio/bill-query-and-cost-management";
-export const BALANCE_SOURCE = "https://help.aliyun.com/zh/user-center/bill-view";
 
 const RETENTION_DAYS = 366;
 const MAX_EVENTS = 10_000;

@@ -113,10 +113,19 @@ export function createSessionStore(rootDir: string) {
   const prefsFile = join(rootDir, "prefs.json");
   const peopleFile = join(rootDir, "people.json");
   let listed: SessionDocument[] | null = null;
-  let prefsCache: { stamp: string; value: Prefs } | null = null;
-  let peopleCache: { stamp: string; value: string[] } | null = null;
+  const fileCache = new Map<string, { stamp: string; value: unknown }>();
   const details = new Map<string, { detail: SessionDetail; live: string }>();
   const bookmarkStates = new Map<string, { stamp: string; value: Pick<SessionDetail, "bookmarks" | "transcriptToolsError"> }>();
+
+  function cachedJson<T>(path: string, parse: (raw: unknown) => T, fallback: () => T): T {
+    const stamp = fileStamp(path);
+    const hit = fileCache.get(path);
+    if (hit?.stamp === stamp) return hit.value as T;
+    let value = fallback();
+    if (stamp !== "missing") { try { value = parse(readJson(path)); } catch { /* fallback */ } }
+    fileCache.set(path, { stamp, value });
+    return value;
+  }
 
   const ensure = () => mkdirSync(sessionsRoot, { recursive: true });
   const forgetListed = () => { listed = null; };
@@ -151,28 +160,21 @@ export function createSessionStore(rootDir: string) {
       .map(file => (file ? `${file}:${fileStamp(join(dir, file))}` : "")).join("|");
   }
 
-  function readPrefs(): Prefs {
-    const stamp = fileStamp(prefsFile);
-    if (prefsCache?.stamp === stamp) return { ...prefsCache.value };
-    let value: Prefs = { ...DEFAULT_PREFS };
-    if (stamp !== "missing") {
-      try {
-        const raw = readJson(prefsFile) as Partial<Prefs>;
-        value = {
-          autoDiarize: raw.autoDiarize !== false,
-          autoTitle: raw.autoTitle === true,
-          ...(typeof raw.sharedMicrophone === "boolean" ? { sharedMicrophone: raw.sharedMicrophone } : {}),
-        };
-      } catch { /* fall back to defaults */ }
-    }
-    prefsCache = { stamp, value };
-    return { ...value };
-  }
+  const readPrefs = (): Prefs => ({
+    ...cachedJson<Prefs>(prefsFile, raw => {
+      const p = raw as Partial<Prefs>;
+      return {
+        autoDiarize: p.autoDiarize !== false,
+        autoTitle: p.autoTitle === true,
+        ...(typeof p.sharedMicrophone === "boolean" ? { sharedMicrophone: p.sharedMicrophone } : {}),
+      };
+    }, () => ({ ...DEFAULT_PREFS })),
+  });
 
   function savePrefs(next: Prefs): void {
     ensure();
     writeJson(prefsFile, next);
-    prefsCache = null;
+    fileCache.delete(prefsFile);
   }
 
   const setAutoDiarize = (on: boolean) => savePrefs({ ...readPrefs(), autoDiarize: on });
@@ -190,24 +192,14 @@ export function createSessionStore(rootDir: string) {
     if (on) savePrefs({ ...prefs, autoTitle: true });
   }
 
-  function readPeople(): string[] {
-    const stamp = fileStamp(peopleFile);
-    if (peopleCache?.stamp === stamp) return [...peopleCache.value];
-    let value: string[] = [];
-    if (stamp !== "missing") {
-      try {
-        const raw = readJson(peopleFile);
-        if (Array.isArray(raw)) value = raw.filter((n): n is string => typeof n === "string" && n.trim().length > 0);
-      } catch { /* corrupt people.json */ }
-    }
-    peopleCache = { stamp, value };
-    return [...value];
-  }
+  const readPeople = (): string[] => [
+    ...cachedJson<string[]>(peopleFile, raw => (Array.isArray(raw) ? raw.filter((n): n is string => typeof n === "string" && n.trim().length > 0) : []), () => []),
+  ];
 
   function writePeople(names: string[]): void {
     ensure();
     writeJson(peopleFile, names);
-    peopleCache = null;
+    fileCache.delete(peopleFile);
     forgetDetails();
   }
 

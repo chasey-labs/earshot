@@ -188,17 +188,23 @@ export async function voiceEvidence(wav: string, cluster: VoiceCluster, clusters
 
 /* ── Session identification & speaker enrollment ───────────────── */
 
+function loadSessionClusters(store: SessionStore, sessionId: string) {
+  const doc = store.readSession(sessionId);
+  const speakersName = doc?.jobs.speakers.current;
+  if (!doc || !speakersName) return null;
+  const dir = store.sessionDir(sessionId);
+  const clusters = parseSpeakerClusters(JSON.parse(readFileSync(join(dir, speakersName), "utf8")));
+  return { doc, dir, speakersName, clusters };
+}
+
 export async function identifySession(opts: { store: SessionStore; sessionId: string; embed?: EmbedFn; signal?: AbortSignal }): Promise<void> {
   try {
     if (!hasAnyVoiceprint(opts.store.rootDir)) return;
     const embed = opts.embed ?? defaultEmbed;
-    const doc = opts.store.readSession(opts.sessionId);
-    const speakersName = doc?.jobs.speakers.current;
-    if (!speakersName) return;
-    const dir = opts.store.sessionDir(opts.sessionId);
-    let raw: unknown = null;
-    try { raw = JSON.parse(readFileSync(join(dir, speakersName), "utf8")); } catch { /* corrupt/missing */ }
-    const clusters = parseSpeakerClusters(raw);
+    let loaded: ReturnType<typeof loadSessionClusters>;
+    try { loaded = loadSessionClusters(opts.store, opts.sessionId); } catch { return; }
+    if (!loaded) return;
+    const { doc, dir, speakersName, clusters } = loaded;
     const names = opts.store.readNames(opts.sessionId);
     const pending = clusters.filter(c => !names[c.speaker] && c.speaker !== "你");
     if (!pending.length) return;
@@ -213,7 +219,7 @@ export async function identifySession(opts: { store: SessionStore; sessionId: st
     const hits = assignClusters({ clusters: embeddings, people: readVoiceBook(opts.store.rootDir) });
     if (!hits.length) return;
     const latest = opts.store.readSession(opts.sessionId);
-    if (opts.signal?.aborted || !latest || latest.jobs.speakers.current !== speakersName || latest.jobs.refined.current !== doc?.jobs.refined.current) return;
+    if (opts.signal?.aborted || !latest || latest.jobs.speakers.current !== speakersName || latest.jobs.refined.current !== doc.jobs.refined.current) return;
     const currentNames = opts.store.readNames(opts.sessionId);
     const autoNames: Record<string, string> = {};
     for (const hit of hits) {
@@ -233,13 +239,10 @@ export async function enrollSpeaker(opts: {
     const embed = opts.embed ?? defaultEmbed;
     const to = opts.to.trim();
     if (!to || to === "你" || opts.isCurrent?.() === false) return "stale";
-    const doc = opts.store.readSession(opts.sessionId);
-    const speakersName = doc?.jobs.speakers.current;
-    if (!speakersName) return "insufficient";
-    const dir = opts.store.sessionDir(opts.sessionId);
-    let raw: unknown;
-    try { raw = JSON.parse(readFileSync(join(dir, speakersName), "utf8")); } catch { return "unavailable"; }
-    const clusters = parseSpeakerClusters(raw);
+    let loaded: ReturnType<typeof loadSessionClusters>;
+    try { loaded = loadSessionClusters(opts.store, opts.sessionId); } catch { return "unavailable"; }
+    if (!loaded) return "insufficient";
+    const { doc, dir, speakersName, clusters } = loaded;
     const names = opts.store.readNames(opts.sessionId);
     const cluster = opts.isCurrent
       ? clusters.find(c => c.speaker === opts.from)
@@ -257,7 +260,7 @@ export async function enrollSpeaker(opts: {
     const evidence = await voiceEvidence(wavPath, cluster, clusters, embed, { isCurrent: opts.isCurrent });
     if (evidence.status !== "ready") return evidence.status;
     const latest = opts.store.readSession(opts.sessionId);
-    if (opts.isCurrent?.() === false || latest?.jobs.speakers.current !== speakersName || latest?.jobs.refined.current !== doc?.jobs.refined.current) return "stale";
+    if (opts.isCurrent?.() === false || latest?.jobs.speakers.current !== speakersName || latest?.jobs.refined.current !== doc.jobs.refined.current) return "stale";
     if (opts.store.readNames(opts.sessionId)[cluster.speaker] !== to) return "stale";
     for (const [index, embedding] of evidence.embeddings.entries()) {
       addVoiceprint(opts.store.rootDir, to, embedding, { ...source, segments: [evidence.segments[index]!] });

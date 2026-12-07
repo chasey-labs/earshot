@@ -657,9 +657,7 @@ button, input, textarea, select, summary { -webkit-app-region: no-drag; }
 }
 
 @media (max-width: 700px) {
-  .sess-head { flex-wrap: wrap; }
   .sess-head > .grow { flex-basis: 100%; }
-  .sess-actions { margin-left: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
