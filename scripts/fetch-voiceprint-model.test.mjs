@@ -25,7 +25,7 @@ test("fetchVoiceprintModel downloads the CAM++ onnx into destDir", async () => {
     },
   });
   assert.equal(url, VOICEPRINT_MODEL_URL);
-  assert.match(VOICEPRINT_MODEL_URL, /speaker-recongition-models/);
+  assert.equal(new URL(VOICEPRINT_MODEL_URL).pathname, `/chasey-labs/earshot/releases/download/models-v1/${VOICEPRINT_MODEL}`);
   assert.equal(dest, join(root, VOICEPRINT_MODEL));
   assert.equal(readFileSync(dest, "utf8"), "onnx-bytes");
 });
