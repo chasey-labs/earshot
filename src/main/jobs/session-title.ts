@@ -32,7 +32,13 @@ export function createSessionTitles(opts: {
     const apiKey = opts.apiKey();
     if (!apiKey) return Promise.resolve();
     const artifact = doc.jobs.refined.current;
-    const text = readRefinedFile(join(opts.store.sessionDir(id), artifact)).filter(turn => !turn.partial).map(turn => turn.text).join("\n");
+    let turns: ReturnType<typeof readRefinedFile>;
+    try { turns = readRefinedFile(join(opts.store.sessionDir(id), artifact)); }
+    catch {
+      // Keep the pending title eligible if the draft becomes readable again.
+      return Promise.resolve();
+    }
+    const text = turns.filter(turn => !turn.partial).map(turn => turn.text).join("\n");
     const characters = text.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
     if (!Number.isFinite(doc.durationSec) || doc.durationSec < AUTO_TITLE_MIN_SECONDS || characters < AUTO_TITLE_MIN_CHARACTERS) {
       try { opts.store.skipAutoTitle(id); } catch { /* Rechecking this local gate cannot incur a cloud request. */ }

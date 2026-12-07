@@ -55,11 +55,17 @@ function isTurn(value: unknown): value is TranscriptTurn {
     && typeof r.speaker === "string" && typeof r.tStartMs === "number" && typeof r.text === "string";
 }
 
+function parseRefinedTurns(raw: string): unknown[] {
+  const data: unknown = JSON.parse(raw);
+  if (!data || typeof data !== "object" || !("turns" in data) || !Array.isArray(data.turns)) {
+    throw new Error("精修稿格式无效");
+  }
+  return data.turns;
+}
+
 export function parseRefinedJson(raw: string): TranscriptTurn[] {
-  try {
-    const data = JSON.parse(raw) as { turns?: unknown };
-    return Array.isArray(data.turns) ? data.turns.filter(isTurn) : [];
-  } catch { return []; }
+  try { return parseRefinedTurns(raw).filter(isTurn); }
+  catch { return []; }
 }
 
 function loadTranscriptFile(path: string, parse: (raw: string) => TranscriptTurn[]) {
@@ -72,8 +78,11 @@ function loadTranscriptFile(path: string, parse: (raw: string) => TranscriptTurn
   }
 }
 
-export const readRefinedFile = (path: string): TranscriptTurn[] =>
-  loadTranscriptFile(path, parseRefinedJson)?.parse() ?? [];
+export function readRefinedFile(path: string): TranscriptTurn[] {
+  const turns = parseRefinedTurns(readFileSync(path, "utf8"));
+  if (!turns.every(isTurn)) throw new Error("精修稿格式无效");
+  return turns;
+}
 
 export function loadTranscript(dir: string, currentRefined: string | null) {
   const refinedPath = currentRefined ? join(dir, currentRefined) : "";

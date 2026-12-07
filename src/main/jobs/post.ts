@@ -60,9 +60,10 @@ export async function processSession(opts: {
     if (!canMic && !canSystem) throw new Error("没有可转写的音轨");
 
     const sourceKeys: { you?: string; other?: string } = {};
-    const fallback = sessionTranscript(dir, doc.jobs.refined.current, {});
     const refinedPath = doc.jobs.refined.current ? join(dir, doc.jobs.refined.current) : null;
-    const reuseRefined = !sharedMicrophone && opts.mode === "speakers" && refinedPath && existsSync(refinedPath) ? refinedPath : null;
+    const reusedTurns = !sharedMicrophone && opts.mode === "speakers" && refinedPath && existsSync(refinedPath)
+      ? readRefinedFile(refinedPath) : null;
+    const fallback = reusedTurns ?? sessionTranscript(dir, doc.jobs.refined.current, {});
 
     async function runTrack(
       track: "you" | "other", filePath: string, diarize: boolean, checkpointFile: string,
@@ -84,7 +85,7 @@ export async function processSession(opts: {
     const emptyTrack = Promise.resolve<{ rows: FileAsrTurn[]; error?: unknown }>({ rows: [] });
     // Transcribe mic and system tracks concurrently to cut dual-track turnaround ~2x.
     const [micRes, systemRes] = await Promise.all([
-      reuseRefined ? Promise.resolve(null)
+      reusedTurns ? Promise.resolve(null)
         : canMic ? runTrack("you", micPath, micDiarize, micDiarize ? "asr-mic-speakers.json" : "asr-mic.json")
           : emptyTrack,
       canSystem ? runTrack("other", systemPath, wantSpeakers, wantSpeakers ? "asr-system-speakers.json" : "asr-system.json")
@@ -95,8 +96,8 @@ export async function processSession(opts: {
     const micError = micRes?.error;
     const systemError = systemRes.error;
     systemSucceeded = !canSystem || !systemError;
-    const micTurns: TranscriptTurn[] = reuseRefined
-      ? readRefinedFile(reuseRefined).filter(row => row.track === "you")
+    const micTurns: TranscriptTurn[] = reusedTurns
+      ? reusedTurns.filter(row => row.track === "you")
       : micError ? fallback.filter(row => row.track === "you")
         : canMic ? toSessionTurns(micRes!.rows, "you", micDiarize, sharedMicrophone) : [];
     const systemTurns = systemError ? fallback.filter(row => row.track === "other") : toSessionTurns(systemRes.rows, "other", wantSpeakers);
@@ -106,7 +107,7 @@ export async function processSession(opts: {
     if (sharedMicrophone && micError) systemSucceeded = false;
     const turns = mergeTurns(micTurns, systemTurns);
     if ((micError || systemError) && !turns.length) throw micError ?? systemError;
-    if (opts.mode === "speakers" && systemError && (reuseRefined || !canMic || micError)) throw systemError;
+    if (opts.mode === "speakers" && systemError && (reusedTurns || !canMic || micError)) throw systemError;
 
     const refinedName = opts.store.nextArtifact(opts.sessionId, "refined");
     const previousNames = opts.store.readNames(opts.sessionId);

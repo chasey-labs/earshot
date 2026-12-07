@@ -84,9 +84,14 @@ try {
   }
   assert.equal(requests, 0, 'decoder must never reach the local HTTP server');
   http.close();
-  await assert.rejects(decodeWithChromium(join(root,'broken.mp3'),{signal:new AbortController().signal,onPCM:()=>assert.fail('corrupt output')}));
-  assert.equal(BrowserWindow.getAllWindows().length,0);
-  results.push({test:'corrupt codec failure releases decoder',pass:true});
+  let corruptPcmBytes = 0;
+  await assert.rejects(decodeWithChromium(join(root, 'broken.mp3'), {
+    signal: new AbortController().signal,
+    onPCM: chunk => { corruptPcmBytes += chunk.byteLength; },
+  }), /该音频编码暂不支持/);
+  assert.equal(corruptPcmBytes, 0, 'a corrupt file must not emit PCM before rejection');
+  assert.equal(BrowserWindow.getAllWindows().length, 0, 'corrupt file releases the decoder window');
+  results.push({ test: 'corrupt codec rejects without PCM and releases the decoder', pass: true });
   await assert.rejects(decodeWithChromium(join(root,'too-long.mp3'),{signal:new AbortController().signal,onPCM:()=>assert.fail('overlong audio must be rejected before PCM output')}),/30 分钟/);
   assert.equal(BrowserWindow.getAllWindows().length,0);
   results.push({test:'30 minute limit rejects actual 1801 second MP3 before decoding PCM',pass:true});

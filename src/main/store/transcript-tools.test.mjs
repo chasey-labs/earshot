@@ -230,3 +230,13 @@ test('search returns the same hit and revision for escaped and literal Unicode',
   writeFileSync(source, readFileSync(source, 'utf8').replace('预算', '\\u9884\\u7b97'));
   assert.deepEqual(store.searchTranscripts(query), literal);
 });
+
+test('a document claiming another valid session ID cannot duplicate its search hit', t => {
+  const { store, doc } = fixture(t);
+  const damaged = store.createRecording();
+  const path = join(store.sessionDir(damaged.id), 'session.json');
+  writeFileSync(path, JSON.stringify({ ...doc }));
+  assert.equal(store.readSession(damaged.id), null);
+  const result = store.searchTranscripts({ query: 'MatrixOne' });
+  assert.deepEqual(result.hits.map(hit => hit.sessionId), [doc.id]);
+});

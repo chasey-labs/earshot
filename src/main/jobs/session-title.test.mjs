@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSessionStore } from '../store/sessions.ts';
@@ -178,4 +178,22 @@ test('parent cancellation and an aborted app quit cannot leave a permanently clo
   const later = h.recording(); await h.titles.start(later.id);
   assert.equal(h.calls.length, 2); assert.equal(h.store.readSession(doc.id).title, doc.title);
   assert.equal(h.store.readSession(later.id).title, '取消的标题');
+});
+
+test('auto-title keeps an unreadable draft pending and generates once the draft is restored', async t => {
+  const h = fixture(t), doc = h.recording();
+  const path = join(h.store.sessionDir(doc.id), doc.jobs.refined.current);
+  const draft = readFileSync(path);
+  rmSync(path);
+  mkdirSync(path);
+  await h.titles.start(doc.id);
+  assert.equal(h.store.readSession(doc.id).autoTitle.state, 'pending');
+  assert.equal(h.calls.length, 0);
+
+  rmSync(path, { recursive: true });
+  writeFileSync(path, draft);
+  await h.titles.recover();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.store.readSession(doc.id).autoTitle.state, 'applied');
+  assert.equal(h.store.readSession(doc.id).title, '产品发布安排');
 });
