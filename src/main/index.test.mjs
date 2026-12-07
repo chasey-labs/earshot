@@ -122,7 +122,7 @@ async function launch(t, overrides = {}) {
     "./store/sessions": { isSessionId: sessions.isSessionId, createSessionStore: dir => { store = sessions.createSessionStore(dir); return store; } },
     "./store/snapshot": snapshot, "./store/wav": wav,
     "./speaker-names": speakerNamesModule,
-    "./voiceprint/enroll": { enrollSpeaker: async () => {} },
+    "./voiceprint/pipeline": { enrollSpeaker: async () => {} },
     "./export": exportsModule,
     "./windows/glance": { createGlanceWindow: () => new Window() },
     "./windows/library": { createLibraryWindow: () => new Window() },
@@ -560,7 +560,7 @@ const seekCompiled = ts.transpileModule(readFileSync(new URL('./index.ts', impor
 const seekProductionModules = Object.fromEntries(await Promise.all([
   './capture/permissions', './capture/screen-status', './jobs/orchestrate', './store/key',
   './live', './playback', './live-transcriber', './store/sessions', './store/snapshot',
-  './store/wav', './voiceprint/enroll', './speaker-names', './export', './windows/navigation', './recording-actions',
+  './store/wav', './voiceprint/pipeline', './speaker-names', './export', './windows/navigation', './recording-actions',
 ].map(async name => [name, await import(`${name}.ts`)])));
 
 async function launchQueuedSeek(t) {

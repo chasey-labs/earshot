@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createRealtimeEventWriter } from './realtime-events.ts';
+import { createRealtimeEventWriter } from './live.ts';
 
 test('session diagnostics retain only latest 200 metadata events in an owner-only file', t => {
   const dir=mkdtempSync(join(tmpdir(),'earshot-realtime-events-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));

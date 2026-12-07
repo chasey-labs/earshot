@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ActionResult, Bookmark, SessionDetail, TranscriptSearchResult, TranscriptTurn, TurnCorrectionMeta } from "../../shared/types";
+import type { ActionResult, Bookmark, TranscriptSearchResult, TranscriptTurn, TurnCorrectionMeta } from "../../shared/types";
 import { writeJson } from "./json.ts";
 
 type Value = { text?: string; speaker?: string };
@@ -152,14 +152,11 @@ export function changeBookmark(dir: string, raw: unknown, action: "add" | "delet
   } catch { return { ok: false, error: "标记没能保存；已有记录保持不变，请检查文件后重试" }; }
 }
 
-function parseSearchQuery(raw: unknown): { ok: true; terms: string[]; limit: number } | { ok: false; error: string } {
-  if (!object(raw) || typeof raw.query !== "string" || raw.query.length > 200 || control.test(raw.query)
-    || (raw.limit !== undefined && (!Number.isInteger(raw.limit) || (raw.limit as number) < 1 || (raw.limit as number) > 100))) {
-    return { ok: false, error: "搜索最多 200 字，结果上限为 100 条" };
-  }
-  const terms = [...new Set(raw.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean))];
-  return { ok: true, terms, limit: (raw.limit as number | undefined) ?? 50 };
-}
+export type SearchCandidate = {
+  id: string; title: string; dir: string; artifact: string;
+  loadRaw?: () => { raw: string; parse: () => TranscriptTurn[] } | null;
+  loadTurns: () => { turns: TranscriptTurn[]; names: Record<string, string> };
+};
 
 function snippet(value: string, terms: string[]): string {
   const lower = value.toLocaleLowerCase();
@@ -168,39 +165,15 @@ function snippet(value: string, terms: string[]): string {
   return `${start ? "…" : ""}${value.slice(start, start + 180).replace(/\s+/g, " ")}${value.length > start + 180 ? "…" : ""}`;
 }
 
-export function searchDetails(raw: unknown, details: Iterable<SessionDetail>): TranscriptSearchResult {
-  const parsed = parseSearchQuery(raw);
-  if (!parsed.ok) return parsed;
-  if (!parsed.terms.length) return { ok: true, hits: [], truncated: false };
-  const { terms, limit } = parsed;
-  const hits: Extract<TranscriptSearchResult, { ok: true }>["hits"] = [];
-  for (const detail of details) {
-    const title = detail.title.toLocaleLowerCase();
-    const titleMatch = terms.every(term => title.includes(term));
-    if (titleMatch) hits.push({ sessionId: detail.id, sessionTitle: detail.title, turnId: null, tStartMs: null, snippet: detail.title });
-    if (hits.length > limit) return { ok: true, hits: hits.slice(0, limit), truncated: true };
-    for (const turn of detail.turns) {
-      const turnText = `${turn.speaker}\n${turn.text}`.toLocaleLowerCase();
-      if (!terms.every(term => title.includes(term) || turnText.includes(term)) || (titleMatch && !terms.some(term => turnText.includes(term)))) continue;
-      hits.push({ sessionId: detail.id, sessionTitle: detail.title, turnId: turn.id, tStartMs: turn.tStartMs, speaker: turn.speaker, revision: turn.correction?.revision, snippet: snippet(turn.text, terms) });
-      if (hits.length > limit) return { ok: true, hits: hits.slice(0, limit), truncated: true };
-    }
-  }
-  return { ok: true, hits, truncated: false };
-}
-
-export type SearchCandidate = {
-  id: string; title: string; dir: string; artifact: string;
-  loadRaw?: () => { raw: string; parse: () => TranscriptTurn[] } | null;
-  loadTurns: () => { turns: TranscriptTurn[]; names: Record<string, string> };
-};
-
 /** Fast search over session files without reading bookmarks/people/voice-registrations or hashing unmatched turns. */
 export function searchSessions(raw: unknown, candidates: Iterable<SearchCandidate>): TranscriptSearchResult {
-  const parsed = parseSearchQuery(raw);
-  if (!parsed.ok) return parsed;
-  if (!parsed.terms.length) return { ok: true, hits: [], truncated: false };
-  const { terms, limit } = parsed;
+  if (!object(raw) || typeof raw.query !== "string" || raw.query.length > 200 || control.test(raw.query)
+    || (raw.limit !== undefined && (!Number.isInteger(raw.limit) || (raw.limit as number) < 1 || (raw.limit as number) > 100))) {
+    return { ok: false, error: "搜索最多 200 字，结果上限为 100 条" };
+  }
+  const terms = [...new Set(raw.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean))];
+  if (!terms.length) return { ok: true, hits: [], truncated: false };
+  const limit = (raw.limit as number | undefined) ?? 50;
   const canPrefilterTerms = terms.every(term => !/[\\"/]/.test(term) && !"你".includes(term) && !"对方".includes(term));
   const hits: Extract<TranscriptSearchResult, { ok: true }>["hits"] = [];
   for (const item of candidates) {

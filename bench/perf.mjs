@@ -110,10 +110,12 @@ async function runAppBench(root, sessionCount) {
   }
   const liveOnSentence500Ms = performance.now() - tLive;
 
+  if (typeof globalThis.gc === 'function') globalThis.gc();
   const heapBefore = process.memoryUsage().heapUsed;
   const tCold = performance.now();
   const coldRes = store.searchTranscripts({ query: '锚点词ALPHA', limit: 50 });
   const searchColdMs = performance.now() - tCold;
+  if (typeof globalThis.gc === 'function') globalThis.gc();
   const heapAfter = process.memoryUsage().heapUsed;
 
   const tWarm = performance.now();
