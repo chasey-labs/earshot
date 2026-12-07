@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { normalizeHotwords, type HotwordStatus } from '../../shared/hotwords.ts';
+import { normalizeHotwords, type HotwordStatus } from '../../shared/types.ts';
 import { writeJson } from '../store/json.ts';
 import { HTTP_BASE } from './models.ts';
 

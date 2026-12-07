@@ -32,7 +32,7 @@ import { HotwordSettings } from "./HotwordSettings";
 import { UsageSettings } from "./UsageSettings";
 import { AutoTitleSetting } from "./AutoTitleSetting";
 import { SettingSwitch } from "./SettingSwitch";
-import type { TranscriptSearchHit } from "../shared/transcript-tools";
+import type { TranscriptSearchHit } from "../shared/types";
 
 type ExportNotice = { text: string; saved?: { id: string; path: string } };
 type NameUndo = { id: string; expiresAt: number; to: string; count: number; sessionId: string; anchor: HTMLElement | null };

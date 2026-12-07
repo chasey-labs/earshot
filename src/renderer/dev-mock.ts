@@ -8,9 +8,9 @@ import type {
   SessionSummary,
   TranscriptTurn,
 } from "../shared/types";
-import { DEFAULT_SHORTCUTS, type DictationState } from '../shared/dictation';
-import { normalizeHotwords, type HotwordStatus } from "../shared/hotwords";
-import type { CorrectTurnInput, TurnCorrectionInput, TranscriptSearchHit } from "../shared/transcript-tools";
+import { DEFAULT_SHORTCUTS, type DictationState } from '../shared/types';
+import { normalizeHotwords, type HotwordStatus } from "../shared/types";
+import type { CorrectTurnInput, TurnCorrectionInput, TranscriptSearchHit } from "../shared/types";
 
 /**
  * 仅 DEV + 无 preload 时注入,便于 Vite 浏览器预览。

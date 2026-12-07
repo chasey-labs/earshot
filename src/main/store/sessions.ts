@@ -6,12 +6,12 @@ import type { Prefs, SessionDocument } from "./schema";
 import { refreshSharedTranscript } from "../share.ts";
 import { sessionTranscript } from "./transcript.ts";
 import { changeBookmark, changeTurn, readBookmarks, readCorrectedTurns, searchDetails } from "./transcript-tools.ts";
-import type { TranscriptSearchResult } from "../../shared/transcript-tools";
+import type { TranscriptSearchResult } from "../../shared/types";
 import { repairSessionWavs, sessionDurationSec, sessionHasWavBody } from "./wav.ts";
 
 import { writeJson } from "./json.ts";
 import { readRegistrations } from "../voiceprint/registration.ts";
-import { AUTO_TITLE_MAX_CHARACTERS } from "../../shared/auto-title.ts";
+import { AUTO_TITLE_MAX_CHARACTERS } from "../../shared/types.ts";
 
 const DEFAULT_PREFS: Prefs = { autoDiarize: true, autoTitle: false };
 
@@ -285,7 +285,7 @@ export function createSessionStore(rootDir: string) {
     if (cached && cached.live === live) return cached.detail;
     const names = readNames(id);
     const corrected = readCorrectedTurns(transcriptSource(doc));
-    let bookmarks: import("../../shared/transcript-tools").Bookmark[] = [];
+    let bookmarks: import("../../shared/types").Bookmark[] = [];
     let toolsError = corrected.error;
     try { bookmarks = readBookmarks(sessionDir(id)); }
     catch { toolsError = [toolsError, "标记记录无法读取；原文件已保留。"].filter(Boolean).join(" "); }

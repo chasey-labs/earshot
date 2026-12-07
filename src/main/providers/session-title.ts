@@ -1,4 +1,4 @@
-import { AUTO_TITLE_MODEL, AUTO_TITLE_MAX_INPUT_CHARACTERS, AUTO_TITLE_MAX_CHARACTERS, AUTO_TITLE_MAX_OUTPUT_TOKENS } from '../../shared/auto-title.ts';
+import { AUTO_TITLE_MODEL, AUTO_TITLE_MAX_INPUT_CHARACTERS, AUTO_TITLE_MAX_CHARACTERS, AUTO_TITLE_MAX_OUTPUT_TOKENS } from '../../shared/types.ts';
 import { HTTP_BASE } from './models.ts';
 import { parseUsage, recordUsage } from './usage.ts';
 

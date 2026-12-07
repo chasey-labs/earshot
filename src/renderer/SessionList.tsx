@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ActionResult, SessionSummary } from '../shared/types';
-import type { TranscriptSearchHit } from '../shared/transcript-tools';
+import type { TranscriptSearchHit } from '../shared/types';
 import { sessionRemoval } from './session-removal';
 import { isSameDay } from './format';
 import { SearchPanel } from './SearchPanel';

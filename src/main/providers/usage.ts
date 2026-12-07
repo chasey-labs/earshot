@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeJson } from '../store/json.ts';
-import type { UsageEvent, UsagePeriod, UsageSummary } from '../../shared/usage.ts';
+import type { UsageEvent, UsagePeriod, UsageSummary } from '../../shared/types.ts';
 
 export const PRICING_DATE = '2026-09-08';
 export const PRICING_SOURCE = 'https://help.aliyun.com/zh/model-studio/model-pricing';

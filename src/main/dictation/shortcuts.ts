@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_SHORTCUTS, type ShortcutPrefs } from '../../shared/dictation.ts';
-import { normalizeShortcut } from '../../shared/shortcuts.ts';
-import { DICTATION_MODELS, POLISH_MODELS } from '../../shared/model-settings.ts';
+import { DEFAULT_SHORTCUTS, type ShortcutPrefs } from '../../shared/types.ts';
+import { normalizeShortcut } from '../../shared/types.ts';
+import { DICTATION_MODELS, POLISH_MODELS } from '../../shared/types.ts';
 import type { ActionResult } from '../../shared/types';
 
 function parse(raw: unknown): ShortcutPrefs | null {

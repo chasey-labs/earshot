@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { normalizeHotwords } from '../../shared/hotwords.ts';
+import { normalizeHotwords } from '../../shared/types.ts';
 import { createHotwordStore } from './hotwords.ts';
 
 function fixture(t) { const dir = mkdtempSync(join(tmpdir(), 'earshot-hotwords-')); t.after(() => rmSync(dir, { recursive: true, force: true })); return join(dir, 'hotwords.json'); }

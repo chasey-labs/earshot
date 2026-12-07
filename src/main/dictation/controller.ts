@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DictationState } from '../../shared/dictation';
+import type { DictationState } from '../../shared/types';
 import type { ActionResult } from '../../shared/types';
 
 export type DeliveryResult = ({ kind: 'not-posted'; reason: string } | { kind: 'posted-unconfirmed' } | { kind: 'verified' }) & { warning?: string };

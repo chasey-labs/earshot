@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ActionResult, SessionDetail, TranscriptTurn } from "../../shared/types";
-import type { Bookmark, TranscriptSearchResult, TurnCorrectionMeta } from "../../shared/transcript-tools";
+import type { Bookmark, TranscriptSearchResult, TurnCorrectionMeta } from "../../shared/types";
 import { writeJson } from "./json.ts";
 
 type Value = { text?: string; speaker?: string };
