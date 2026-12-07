@@ -1,7 +1,6 @@
 import { ActionButton } from './ActionButton';
 import { useEffect, useRef, useState } from 'react';
 import type { UsagePeriod, UsageRecord, UsageSummary } from '../shared/types';
-import './provider-settings.css';
 
 const names: Record<string, string> = { 'fun-asr': '录音文件转写', 'fun-asr-realtime': '录中实时转写',
   'qwen-audio-3.1-asr-flash-streaming': 'Qwen Audio 3.1 语音输入', 'qwen-audio-3.0-asr-flash-streaming': 'Qwen Audio 3.0 语音输入', 'qwen3-asr-flash-realtime': 'Qwen3 ASR 语音输入',

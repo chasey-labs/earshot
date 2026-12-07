@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ActionResult, TranscriptTurn } from "../shared/types";
 import type { CorrectTurnInput, TurnCorrectionInput } from "../shared/types";
 import { formatClock } from "./format";
-import "./transcript-tools.css";
 
 type Props = {
   sessionId: string;

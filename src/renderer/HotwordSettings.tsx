@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { HOTWORD_LIMIT, normalizeHotwords, type HotwordStatus } from '../shared/types';
-import './provider-settings.css';
 
 export function HotwordSettings({ load, save, sync, subscribe }: {
   load: () => Promise<HotwordStatus>;

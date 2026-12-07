@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import type { ActionResult } from "../shared/types";
 import type { AddBookmarkInput, Bookmark, DeleteBookmarkInput } from "../shared/types";
 import { formatClock } from "./format";
-import "./transcript-tools.css";
 
 type Props = {
   sessionId: string;

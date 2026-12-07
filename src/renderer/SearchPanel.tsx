@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { TranscriptSearchHit, TranscriptSearchInput, TranscriptSearchResult } from "../shared/types";
 import { formatClock } from "./format";
 import { CloseIcon, SearchIcon } from "./icons";
-import "./transcript-tools.css";
 
 type Props = {
   search: (input: TranscriptSearchInput) => Promise<TranscriptSearchResult>;
