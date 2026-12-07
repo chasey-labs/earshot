@@ -28,7 +28,7 @@ The sherpa-onnx runtime is Apache-2.0; see [upstream v1.13.6](https://github.com
 
 ## Optional CAM++ model
 
-`3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx` is downloaded from the [sherpa-onnx speaker recognition release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). Its [ModelScope source model](https://www.modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common) declares Apache License 2.0. The [3D-Speaker project](https://github.com/modelscope/3D-Speaker) provides the model implementation. The [Apache license](licenses/campplus.txt) applies independently of Earshot MIT. The download script pins the SHA-256 of the inspected ONNX artifact and rejects mismatches. Model weights are not committed to this repository; optional local packaging includes the downloaded weights and these notices.
+`3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx` originated from the [sherpa-onnx speaker recognition release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). Earshot hosts the exact model shipped in v0.1.0 as a [versioned release asset](https://github.com/chasey-labs/earshot/releases/tag/models-v1). Its [ModelScope source model](https://www.modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common) declares Apache License 2.0. The [3D-Speaker project](https://github.com/modelscope/3D-Speaker) provides the model implementation. The [Apache license](licenses/campplus.txt) applies independently of Earshot MIT. The download script pins the SHA-256 of the ONNX artifact and rejects mismatches. The preview ZIP includes the downloaded weights and these notices.
 
 ## Project artwork
 

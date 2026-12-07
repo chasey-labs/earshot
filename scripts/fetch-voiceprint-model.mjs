@@ -10,7 +10,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const VOICEPRINT_MODEL = "3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx";
 export const VOICEPRINT_MODEL_SHA256 = "f682b514c05d947ee3fa91cd6ec6c5c7543479a128373fa29b1faedccd21fd11";
 export const VOICEPRINT_MODEL_URL =
-  "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx";
+  `https://github.com/chasey-labs/earshot/releases/download/models-v1/${VOICEPRINT_MODEL}`;
 
 export async function fetchVoiceprintModel(opts = {}) {
   const destDir = opts.destDir ?? join(ROOT, "models");
