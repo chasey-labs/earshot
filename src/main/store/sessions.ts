@@ -9,7 +9,7 @@ import {
 import { refreshSharedTranscript } from "../share.ts";
 import { readRegistrations } from "../voiceprint/book.ts";
 import { writeJson } from "./json.ts";
-import { parseLiveJsonl, parseRefinedJson, sessionTranscript } from "./transcript.ts";
+import { loadTranscript, sessionTranscript } from "./transcript.ts";
 import { changeBookmark, changeTurn, readBookmarks, readCorrectedTurns, searchSessions, type SearchCandidate } from "./transcript-tools.ts";
 import { repairSessionWavs, sessionDurationSec, sessionHasWavBody } from "./wav.ts";
 
@@ -234,23 +234,23 @@ export function createSessionStore(rootDir: string) {
   function readSession(id: string): SessionDocument | null {
     if (!isSessionId(id)) return null;
     const path = sessionFile(id);
-    if (!existsSync(path)) return null;
-    try { return asDocument(readJson(path)); } catch { return null; }
+    try {
+      const doc = asDocument(readJson(path));
+      return doc?.id === id ? doc : null;
+    } catch { return null; }
   }
 
-  function listDocuments(): SessionDocument[] {
-    if (listed) return listed;
+  function readDocuments(): SessionDocument[] {
     ensure();
     const rows: SessionDocument[] = [];
     for (const id of readdirSync(sessionsRoot)) {
-      if (!isSessionId(id)) continue;
-      const path = sessionFile(id);
-      if (!existsSync(path)) continue;
-      try { const doc = asDocument(readJson(path)); if (doc) rows.push(doc); } catch { /* skip corrupt folder */ }
+      const doc = readSession(id);
+      if (doc) rows.push(doc);
     }
-    listed = rows.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-    return listed;
+    return rows.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }
+
+  const listDocuments = (): SessionDocument[] => listed ??= readDocuments();
 
   const listSummaries = (): SessionSummary[] => listDocuments().map(toSummary);
 
@@ -324,23 +324,13 @@ export function createSessionStore(rootDir: string) {
 
   function searchTranscripts(raw: unknown): TranscriptSearchResult {
     function* candidates(): Iterable<SearchCandidate> {
-      for (const doc of listDocuments()) {
+      for (const doc of readDocuments()) {
         const dir = sessionDir(doc.id);
         const artifact = JSON.stringify([doc.kind ?? "recording", doc.jobs.refined.current, doc.jobs.speakers.current]);
         const isDictation = doc.kind === "dictation" && Boolean(doc.dictation);
         yield {
           id: doc.id, title: doc.title, dir, artifact,
-          loadRaw: isDictation ? undefined : () => {
-            const refinedPath = doc.jobs.refined.current ? join(dir, doc.jobs.refined.current) : "";
-            if (refinedPath && existsSync(refinedPath)) {
-              const rawText = readFileSync(refinedPath, "utf8");
-              return { raw: rawText, parse: () => parseRefinedJson(rawText) };
-            }
-            const livePath = join(dir, "live.jsonl");
-            if (!existsSync(livePath)) return null;
-            const rawText = readFileSync(livePath, "utf8");
-            return { raw: rawText, parse: () => parseLiveJsonl(rawText) };
-          },
+          loadRaw: isDictation ? undefined : () => loadTranscript(dir, doc.jobs.refined.current),
           loadTurns: () => {
             const src = transcriptSource(doc);
             return { turns: src.turns, names: src.names };

@@ -48,9 +48,6 @@ export function parseLiveJsonl(raw: string): TranscriptTurn[] {
   return turns.sort(compareTurns);
 }
 
-export const readLiveJsonl = (path: string): TranscriptTurn[] =>
-  existsSync(path) ? parseLiveJsonl(readFileSync(path, "utf8")) : [];
-
 function isTurn(value: unknown): value is TranscriptTurn {
   if (!value || typeof value !== "object") return false;
   const r = value as Partial<TranscriptTurn>;
@@ -65,11 +62,26 @@ export function parseRefinedJson(raw: string): TranscriptTurn[] {
   } catch { return []; }
 }
 
+function loadTranscriptFile(path: string, parse: (raw: string) => TranscriptTurn[]) {
+  try {
+    const raw = readFileSync(path, "utf8");
+    return { raw, parse: () => parse(raw) };
+  } catch {
+    // The artifact can disappear or be unreadable while the rest of the library is healthy.
+    return null;
+  }
+}
+
 export const readRefinedFile = (path: string): TranscriptTurn[] =>
-  existsSync(path) ? parseRefinedJson(readFileSync(path, "utf8")) : [];
+  loadTranscriptFile(path, parseRefinedJson)?.parse() ?? [];
+
+export function loadTranscript(dir: string, currentRefined: string | null) {
+  const refinedPath = currentRefined ? join(dir, currentRefined) : "";
+  return refinedPath && existsSync(refinedPath)
+    ? loadTranscriptFile(refinedPath, parseRefinedJson)
+    : loadTranscriptFile(join(dir, "live.jsonl"), parseLiveJsonl);
+}
 
 export function sessionTranscript(dir: string, currentRefined: string | null, names: Record<string, string>): TranscriptTurn[] {
-  const refinedPath = currentRefined ? join(dir, currentRefined) : "";
-  const turns = refinedPath && existsSync(refinedPath) ? readRefinedFile(refinedPath) : readLiveJsonl(join(dir, "live.jsonl"));
-  return applyNames(turns, names);
+  return applyNames(loadTranscript(dir, currentRefined)?.parse() ?? [], names);
 }
